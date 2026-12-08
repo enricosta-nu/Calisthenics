@@ -333,3 +333,14 @@ test('blocks of rounds with a two-sided exercise get an even number of rounds', 
   }
   assert.ok(seen > 0, 'some generated blocks have a two-sided exercise');
 });
+
+test('with a bar at Intermediate, every workout has pull-ups or chin-ups', () => {
+  const VERTICAL = ['pull-up', 'chin-up', 'pull-up-iso', 'chin-up-iso', 'negative-pull-up', 'archer-pull-up'];
+  const profile = { level: 2, equipment: ['bar', 'lowbar', 'dip', 'parallettes'] };
+  for (const minutes of [45, 60, 75]) {
+    for (const seed of SEEDS) {
+      const w = generateWorkout({ minutes, plan: suggestPlan(minutes, rng(seed)), seed, profile });
+      assert.ok(w.blocks.some((b) => b.items.some((it) => VERTICAL.includes(it.ex))), `${minutes} min, seed ${seed}`);
+    }
+  }
+});

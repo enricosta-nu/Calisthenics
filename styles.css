@@ -448,3 +448,6 @@ nav button .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis
 /* looking at another block while the current one waits */
 .tl-seg.previewing { outline: 2px dashed var(--accent); outline-offset: 1px; }
 .preview-card { border: 1px dashed var(--accent); }
+
+/* a short note under the profile, e.g. no bar so no pull-ups */
+.hint-line { font-size: .85rem; color: var(--warn); margin: 4px 0 8px; }

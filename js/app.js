@@ -299,6 +299,19 @@ function groupLevelsText(p) {
   return own.length ? ` <span class="muted">(${esc(own.map(([mg, lv]) => `${groupName(mg)}: ${levelName(lv)}`).join(', '))})</span>` : '';
 }
 
+// Pull-ups need a bar and, for the back, Intermediate (or a band for beginners): say so when
+// the profile rules them out, so a missing bar in the profile doesn't go unnoticed.
+function pullsHint() {
+  const p = effectiveProfile(state);
+  if (!p.equipment.includes('bar')) {
+    return `<p class="hint-line">${t('No pull-up bar in your equipment, so no pull-ups. If you have one, add it with Change.')}</p>`;
+  }
+  if (levelFor(p, 'back') < 2 && !p.equipment.includes('band')) {
+    return `<p class="hint-line">${t('Pull-ups start at Intermediate for the back; beginners get them with a resistance band. Change your level or add a band with Change.')}</p>`;
+  }
+  return '';
+}
+
 function profileCard() {
   const p = state.profile;
   const level = LEVELS.find((l) => l.id === p.level);
@@ -309,6 +322,7 @@ function profileCard() {
         <span><b>${esc(level.name)}</b>${groupLevelsText(p)} · ${esc(kit.length ? kit.join(', ') : t('No equipment'))}</span>
         <button class="btn text" data-action="pf-toggle">${t('Change')}</button>
       </div>
+      ${pullsHint()}
       ${todayLine()}`;
   }
   return `
