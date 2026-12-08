@@ -52,7 +52,7 @@ export const EXERCISES_IT = {
 
   // core
   plank: ['Plank', 'Sugli avambracci, glutei contratti, costole basse.'],
-  'side-plank': ['Plank laterale', 'Su un avambraccio, bacino alto, corpo in linea. Cambia lato a metà.'],
+  'side-plank': ['Plank laterale', 'Su un avambraccio, bacino alto, corpo in linea.'],
   'hollow-hold': ['Hollow hold', 'Zona lombare a terra, braccia e gambe distese.'],
   'hollow-rock': ['Hollow rock', 'In posizione hollow, dondola avanti e indietro senza perdere la forma.'],
   'leg-raise': ['Sollevamento gambe', 'Supino, gambe distese fino alla verticale e giù lentamente.'],
@@ -72,7 +72,7 @@ export const EXERCISES_IT = {
   lunge: ['Affondi', 'Passo avanti, ginocchio dietro verso terra, alterna le gambe.'],
   'lateral-lunge': ['Affondi laterali', 'Passo largo di lato, siediti su quell\'anca, l\'altra gamba distesa.'],
   'bulgarian-split-squat': ['Squat bulgaro', 'Piede dietro su una panca, ripetizioni per gamba.'],
-  'pistol-squat': ['Pistol squat', 'Su una gamba, l\'altra distesa in avanti. Alterna i lati.'],
+  'pistol-squat': ['Pistol squat', 'Su una gamba, l\'altra distesa in avanti.'],
   'sissy-squat': ['Sissy squat', 'Sulle punte, ginocchia avanti, busto indietro, anche distese.'],
   'glute-bridge': ['Ponte glutei', 'Supino, spingi il bacino in alto, stringi i glutei.'],
   'single-leg-bridge': ['Ponte glutei a una gamba', 'Un piede a terra, l\'altra gamba in alto; spingi il bacino in alto tenendolo dritto. Ripetizioni per lato.'],

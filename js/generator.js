@@ -2,7 +2,7 @@
 // Pure and seeded, so the same options + seed always give the same workout.
 import { EXERCISES } from './exercises.js';
 import { interval, tabata, amrap, emom, circuit } from './routines.js';
-import { blockDuration, clamp, exercisesClash, levelFor } from './logic.js';
+import { blockDuration, clamp, exercisesClash, levelFor, isSided } from './logic.js';
 import { FOCUS, DEFAULT_PROFILE, moduleById } from './options.js';
 
 export { MODULES, PARTS, FOCUS, SUGGEST_MINUTES, CREATE_MINUTES } from './options.js';
@@ -201,13 +201,16 @@ function pickExercise(group, types, ctx, exclude, avoid = new Set(), neighbours 
     (e) => e.g[0] === group && clear(e),
     (e) => e.g[0] === group,
     (e) => e.g.includes(group),
+    // Nothing of this group fits (no bar for a pull): another upper-body or core move, not legs,
+    // which have their own slots.
+    (e) => e.g.length > 0 && (group === 'legs' || !e.g.includes('legs')),
     (e) => e.g.length > 0,
   ];
   const candidates = (fits, strict, fresh, stretch) => Object.entries(EXERCISES).filter(([id, e]) =>
     types.includes(e.t) && !exclude.has(id) && usable(e, profile, stretch) && fits(e) && (!strict || noClash(id))
     && (!fresh || !ctx.used[id]));
   // Not yet in this workout first (one level up if needed), then repeats, then any group.
-  const passes = [[true, false, tiers.slice(0, 3)], [true, true, tiers.slice(0, 3)], [false, false, tiers]];
+  const passes = [[true, false, tiers.slice(0, 4)], [true, true, tiers.slice(0, 4)], [false, false, tiers]];
   let pool = [];
   search: for (const strict of [true, false]) {
     for (const [fresh, stretch, fitsList] of passes) {
@@ -443,8 +446,19 @@ function easyBlock(type, title, secs, rand, first, profile) {
   const ids = Object.keys(EXERCISES).filter((id) => EXERCISES[id].t === type && id !== first && id !== 'stretching' && !needsBar(id));
   const k = clamp(Math.round(secs / 45), 3, ids.length + (first ? 1 : 0));
   const chosen = [...(first ? [first] : []), ...shuffle(rand, ids)].slice(0, k);
-  const work = Math.round(secs / k / 5) * 5;
+  const turns = chosen.reduce((n, id) => n + (isSided({ ex: id }) ? 2 : 1), 0); // both sides of a stretch
+  const work = Math.round(secs / turns / 5) * 5;
   return interval({ rounds: 1, work, title }, chosen);
+}
+
+// A two-sided exercise alternates sides by round: give the block an even number of rounds (the
+// one closer to its time, e.g. 6 instead of 7) so both sides get the same work.
+function fitSides(block, target) {
+  if (block.kind !== 'interval' || block.minutes || block.rounds < 2 || block.rounds % 2 === 0 || !block.items.some(isSided)) return block;
+  const down = { ...block, rounds: block.rounds - 1 };
+  const up = { ...block, rounds: block.rounds + 1 };
+  if (down.rounds < 2) return up;
+  return Math.abs(blockDuration(down) - target) <= Math.abs(blockDuration(up) - target) ? down : up;
 }
 
 export function workoutDuration(workout) {
@@ -471,7 +485,7 @@ export function generateWorkout({
   const ctx = { rand, focus, profile, history, used: {}, usage };
   const blocks = [];
   if (warmup) blocks.push({ ...easyBlock('warmup', 'Warm-up', warm, rand, 'jumping-jacks', profile), module: 'warmup' });
-  plan.forEach((m, i) => blocks.push({ ...BUILDERS[m](targets[i], ctx), module: m }));
+  plan.forEach((m, i) => blocks.push({ ...fitSides(BUILDERS[m](targets[i], ctx), targets[i]), module: m }));
   if (warmup) blocks.push({ ...easyBlock('stretch', 'Cool-down', cool, rand, null, profile), module: 'cooldown' });
 
   const focusName = FOCUS.find((f) => f.id === focus)?.name ?? 'Balanced';

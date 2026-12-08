@@ -316,3 +316,41 @@ test('without a bar, legs still stay out of the opener and the skill section', (
     }
   }
 });
+
+test('blocks of rounds with a two-sided exercise get an even number of rounds', () => {
+  let seen = 0;
+  for (const profile of PROFILES) {
+    for (const minutes of [45, 60, 75]) {
+      for (const seed of SEEDS) {
+        const w = generateWorkout({ minutes, plan: suggestPlan(minutes, rng(seed)), seed, profile });
+        for (const b of w.blocks) {
+          if (b.kind !== 'interval' || b.minutes || b.rounds < 2 || !b.items.some((it) => EXERCISES[it.ex].sides)) continue;
+          seen++;
+          assert.equal(b.rounds % 2, 0, `${b.items.map((x) => x.ex)}: ${b.rounds} rounds`);
+        }
+      }
+    }
+  }
+  assert.ok(seen > 0, 'some generated blocks have a two-sided exercise');
+});
+
+test('with a bar at Intermediate, every workout has pull-ups or chin-ups', () => {
+  const VERTICAL = ['pull-up', 'chin-up', 'pull-up-iso', 'chin-up-iso', 'negative-pull-up', 'archer-pull-up'];
+  const profile = { level: 2, equipment: ['bar', 'lowbar', 'dip', 'parallettes'] };
+  for (const minutes of [45, 60, 75]) {
+    for (const seed of SEEDS) {
+      const w = generateWorkout({ minutes, plan: suggestPlan(minutes, rng(seed)), seed, profile });
+      assert.ok(w.blocks.some((b) => b.items.some((it) => VERTICAL.includes(it.ex))), `${minutes} min, seed ${seed}`);
+    }
+  }
+});
+
+test('without a bar, the pull slots of a Tabata go to upper body or core, not extra legs', () => {
+  const profile = { level: 1, equipment: [] };
+  for (const seed of SEEDS) {
+    const w = generateWorkout({ minutes: 60, plan: ['opener-strength', 'skill-intervals', 'tabata', 'skill-holds'], seed, profile });
+    const tab = w.blocks.find((b) => b.module === 'tabata');
+    const legs = tab.items.filter((it) => EXERCISES[it.ex].mg === 'legs').length;
+    assert.ok(legs <= 2, `seed ${seed}: ${legs} leg moves in ${tab.items.map((x) => x.ex)}`);
+  }
+});

@@ -11,7 +11,7 @@ import {
   routineOf, blockRounds, timingFields, adjustTiming, applyOverrides,
   INTENSITY_RANGE, intensityOf, applyIntensity, intensify, FEELINGS, feelingOf, intensityAdvice, rateSession,
   trainingHistory, dayKey, effectiveProfile,
-  workoutTimeline, howToSteps, READY_SECS, startRecovery, recoveryLeft, RECOVERY_OPTIONS,
+  workoutTimeline, howToSteps, READY_SECS, isSided, alternatesSides, startRecovery, recoveryLeft, RECOVERY_OPTIONS,
   INTENSITY, levelFor, GROUP_FEELINGS, trainedGroups, rateGroup, groupAdvice, answerGroupAdvice, BACKUP_EVERY, workoutsSinceBackup,
 } from './logic.js';
 import { figureSvg, animateFigures } from './figures.js';
@@ -35,6 +35,7 @@ const ui = {
   phaseKey: null, // "block:phase" of the routine timer, to detect phase changes
   lastCount: null, // last 3-2-1 countdown second that beeped
   info: null, // { ex, note } exercise whose full explanation is open
+  preview: null, // index of a block looked at in the timeline, while the current one waits paused
 };
 
 function newSeed() {
@@ -128,18 +129,23 @@ function bestVoice(lang) {
 
 const secondsSpoken = (n) => (n === 60 ? t('1 minute') : n % 60 === 0 ? t('{n} minutes', { n: n / 60 })
   : n > 60 ? t('1 minute {s} seconds', { s: n % 60 }) : t('{n} seconds', { n }));
-const exSpoken = (it) => {
+const exSpoken = (it, side) => {
   const ex = EXERCISES[it.ex];
-  return it.reps != null ? `${it.reps} ${ex.name}` : it.text ? `${it.text} ${ex.name}` : ex.name;
+  const name = withSide(ex.name, side);
+  const base = it.reps != null ? `${it.reps} ${name}` : it.text ? `${it.text} ${name}` : name;
+  return !side && isSided(it) ? `${base}, ${t('each side')}` : base;
 };
+// A turn of a two-sided exercise: "Side plank (right)" / "Plank laterale destro". 1 = right, 2 = left.
+const withSide = (name, side) => (side ? t(side === 1 ? '{name} (right)' : '{name} (left)', { name }) : name);
 
 // What to say when a phase starts.
 function phaseCue(block, phase, a) {
-  if (phase.kind === 'rest') return t('Rest. Next: {ex}', { ex: exSpoken(phase.next) });
+  if (phase.kind === 'rest' && phase.switch) return t('Switch side');
+  if (phase.kind === 'rest') return t('Rest. Next: {ex}', { ex: exSpoken(phase.next, phase.nextSide) });
   if (phase.kind !== 'work') return '';
   if (block.kind === 'amrap') return t('Go! As many rounds as you can');
   if (block.kind === 'emom') return phase.round === 1 ? `${t('Go!')} ${block.items.map(exSpoken).join(', ')}` : t('Round {n}', { n: phase.round });
-  return EXERCISES[phase.item.ex].name;
+  return withSide(EXERCISES[phase.item.ex].name, phase.side);
 }
 
 // When a block starts: what comes first.
@@ -174,7 +180,7 @@ function cueTick({ key, secs, remaining, into, kind, next }) {
 
 // The exercise a rest or get-ready leads into, as it's spoken.
 function nextSpoken(block, phase) {
-  if (phase.kind === 'rest') return exSpoken(phase.next);
+  if (phase.kind === 'rest') return exSpoken(phase.next, phase.nextSide);
   if (phase.kind === 'ready') return block.kind === 'interval' ? exSpoken(block.items[0]) : blockName(block);
   return '';
 }
@@ -293,6 +299,19 @@ function groupLevelsText(p) {
   return own.length ? ` <span class="muted">(${esc(own.map(([mg, lv]) => `${groupName(mg)}: ${levelName(lv)}`).join(', '))})</span>` : '';
 }
 
+// Pull-ups need a bar and, for the back, Intermediate (or a band for beginners): say so when
+// the profile rules them out, so a missing bar in the profile doesn't go unnoticed.
+function pullsHint() {
+  const p = effectiveProfile(state);
+  if (!p.equipment.includes('bar')) {
+    return `<p class="hint-line">${t('No pull-up bar in your equipment, so no pull-ups. If you have one, add it with Change.')}</p>`;
+  }
+  if (levelFor(p, 'back') < 2 && !p.equipment.includes('band')) {
+    return `<p class="hint-line">${t('Pull-ups start at Intermediate for the back; beginners get them with a resistance band. Change your level or add a band with Change.')}</p>`;
+  }
+  return '';
+}
+
 function profileCard() {
   const p = state.profile;
   const level = LEVELS.find((l) => l.id === p.level);
@@ -303,6 +322,7 @@ function profileCard() {
         <span><b>${esc(level.name)}</b>${groupLevelsText(p)} · ${esc(kit.length ? kit.join(', ') : t('No equipment'))}</span>
         <button class="btn text" data-action="pf-toggle">${t('Change')}</button>
       </div>
+      ${pullsHint()}
       ${todayLine()}`;
   }
   return `
@@ -569,7 +589,7 @@ function itemList(block, current, swap) {
     return `
       <li class="${it === current ? 'current' : ''}">
         <details ${open ? 'open' : ''}>
-          <summary>${amt ? `<span class="amt">${esc(amt)}</span>` : ''}${esc(ex.name)}${it.note ? ` <span class="muted">· ${esc(t(it.note))}</span>` : ''}</summary>
+          <summary>${amt ? `<span class="amt">${esc(amt)}</span>` : ''}${esc(ex.name)}${isSided(it) ? ` <span class="muted">· ${t(alternatesSides(block) ? 'alternate sides' : 'each side')}</span>` : ''}${it.note ? ` <span class="muted">· ${esc(t(it.note))}</span>` : ''}</summary>
           ${howToCard(it, null, true)}
           ${canSwap ? `<button class="btn text swap" data-action="swap" data-scope="${swap.scope}" data-b="${swap.b}" data-i="${i}">↻ ${t('Swap exercise')}</button>` : ''}
         </details>
@@ -598,13 +618,31 @@ function renderRoutine() {
           <button class="btn ghost" data-action="rt-finish">${t('Finish')}</button>
         </header>
         <p class="tl-legend" aria-hidden="true"><span><i></i>${t('Work')}</span><span><i class="rest"></i>${t('Recovery')}</span></p>
-        ${phases ? renderTimer(a, block, phases) : renderCircuit(a, block)}
-        <div class="row between">
+        ${ui.preview != null && ui.preview !== a.block ? renderPreview(a, ui.preview)
+          : phases ? renderTimer(a, block, phases) : renderCircuit(a, block)}
+        <div class="row between" ${ui.preview != null && ui.preview !== a.block ? 'hidden' : ''}>
           ${isLast ? `<button class="btn text" data-action="rt-finish">${t('Finish workout')}</button>` : `<button class="btn text" data-action="rt-next">${t('Skip to next block →')}</button>`}
           <button class="btn text danger" data-action="rt-discard">${t('Discard')}</button>
         </div>
       </div>
     </div>`;
+}
+
+// A look at another block while the current one waits, paused.
+function renderPreview(a, i) {
+  const rt = routineOf(a);
+  const block = rt.blocks[i];
+  return `
+    <article class="card preview-card">
+      <p class="eyebrow">${t('Block {n} of {total}', { n: i + 1, total: rt.blocks.length })} · ${t('preview')}</p>
+      <h2>${esc(blockName(block))} <span class="muted small">${esc(blockTitle(block))}</span></h2>
+      ${block.note ? `<p class="muted">${esc(t(block.note))}</p>` : ''}
+      ${itemList(block)}
+      <p class="muted small">${t('Block {n} is paused and waits for you.', { n: a.block + 1 })}</p>
+      <button class="btn primary full" data-action="rt-preview-close">← ${t('Back to block {n}', { n: a.block + 1 })}</button>
+      <button class="btn text full" data-action="rt-jump" data-i="${i}">${t('Start this block')}</button>
+    </article>
+    ${howToCard(block.items[0], t('First up'))}`;
 }
 
 // One segment per block, its height by the block's length, coloured by its part of the skeleton;
@@ -616,7 +654,7 @@ function timelineBar(a) {
     <aside class="timeline" aria-label="${t('Workout timeline')}">
       <div class="tl-track">
         ${tl.segments.map((seg) => `
-          <button class="tl-seg part-${partOf(blocks[seg.index]) ?? 'none'} ${seg.index === a.block ? 'current' : ''} ${seg.status === 'done' ? 'done' : ''}"
+          <button class="tl-seg part-${partOf(blocks[seg.index]) ?? 'none'} ${seg.index === a.block ? 'current' : ''} ${seg.index === ui.preview && seg.index !== a.block ? 'previewing' : ''} ${seg.status === 'done' ? 'done' : ''}"
             style="flex-grow:${seg.secs}" data-action="rt-goto" data-i="${seg.index}"
             aria-label="${t('Block {n}', { n: seg.index + 1 })}: ${esc(blockName(blocks[seg.index]))}${seg.status === 'done' ? `, ${t('done')}` : ''}">
             ${phaseStripes(blocks[seg.index])}
@@ -723,7 +761,8 @@ function infoSheet({ ex: id, note }) {
 function upNext(phases, index) {
   const next = phases.slice(index + 1, index + 3);
   if (!next.length) return t('Last one!');
-  return next.map((p) => (p.kind === 'rest' ? t('Rest {n}s', { n: p.secs }) : p.item ? EXERCISES[p.item.ex].name : t('Round {n}', { n: p.round }))).join(' → ');
+  return next.map((p) => (p.kind === 'rest' ? (p.switch ? t('Switch side') : t('Rest {n}s', { n: p.secs }))
+    : p.item ? withSide(EXERCISES[p.item.ex].name, p.side) : t('Round {n}', { n: p.round }))).join(' → ');
 }
 
 function blockHeader(a, block) {
@@ -821,8 +860,8 @@ function renderTimer(a, block, phases) {
   let label;
   let sub = rounds ? t('Round {n} of {total}', { n: p.round, total: rounds }) : '';
   if (p.kind === 'ready') label = t('Get ready');
-  else if (p.kind === 'rest') label = t('Rest');
-  else if (block.kind === 'interval') label = EXERCISES[p.item.ex].name + (amountOf(p.item) && p.item.secs == null ? ` · ${amountOf(p.item)}` : '');
+  else if (p.kind === 'rest') label = p.switch ? t('Switch side') : t('Rest');
+  else if (block.kind === 'interval') label = withSide(EXERCISES[p.item.ex].name, p.side) + (amountOf(p.item) && p.item.secs == null ? ` · ${amountOf(p.item)}` : '');
   else label = block.kind === 'amrap' ? t('As many rounds as you can') : t('Round {n}: do the list', { n: p.round });
   if (block.kind === 'amrap') sub = t('{n} rounds so far', { n: a.results[a.block].rounds });
   // During work: this exercise; during rest or get-ready: the next one, to prepare.
@@ -1251,6 +1290,7 @@ function beginRoutine(base, step = 0, key = base.id) {
   unlockAudio();
   ui.returnTab = ui.tab === 'train' ? ui.returnTab : ui.tab;
   ui.tab = 'train';
+  ui.preview = null;
   update(() => (state.activeRoutine = startRoutine(routine, Date.now(), step, key, state.settings.recovery)));
   window.scrollTo(0, 0);
 }
@@ -1277,6 +1317,16 @@ function endRecovery(auto = false) {
   save();
   render();
   window.scrollTo(0, 0);
+}
+
+// Pause whatever is running: the block's timer, or the recovery after it.
+function pauseActive(a) {
+  const now = Date.now();
+  if (a.recovery && a.recovery.from === a.block) {
+    if (a.recovery.pausedAt == null) a.recovery.pausedAt = now;
+    return;
+  }
+  if (a.blockStartedAt && a.pausedAt == null) a.pausedAt = now;
 }
 
 function resetBlockTimer(a) {
@@ -1439,18 +1489,34 @@ const actions = {
     tick();
   },
   'rt-restart': () => update(() => resetBlockTimer(state.activeRoutine)),
+  // Tapping a block in the timeline only looks at it: the current block pauses and waits.
   'rt-goto': (d) => {
     const a = state.activeRoutine;
-    if (Number(d.i) === a.block) return;
-    a.block = Number(d.i);
-    resetBlockTimer(a);
+    const i = Number(d.i);
+    if (i === a.block) { ui.preview = null; render(); return; }
+    pauseActive(a);
+    ui.preview = i;
     save();
     render();
+    window.scrollTo(0, 0);
+  },
+  'rt-preview-close': () => { ui.preview = null; render(); window.scrollTo(0, 0); },
+  // Really move to another block (from its preview, or "Skip to next block").
+  'rt-jump': (d) => {
+    const a = state.activeRoutine;
+    ui.preview = null;
+    const i = Number(d.i);
+    if (i !== a.block) {
+      a.block = i;
+      resetBlockTimer(a);
+    }
+    save();
+    render();
+    window.scrollTo(0, 0);
   },
   'rt-next': () => {
     const a = state.activeRoutine;
-    actions['rt-goto']({ i: Math.min(a.block + 1, a.results.length - 1) });
-    window.scrollTo(0, 0);
+    actions['rt-jump']({ i: Math.min(a.block + 1, a.results.length - 1) });
   },
   'rt-rounds': (d) => update(() => {
     const a = state.activeRoutine;
@@ -1488,7 +1554,14 @@ const actions = {
     ui.phaseKey = null;
     update(() => (state.activeRoutine = null));
   },
-  tab: (d) => { ui.tab = d.tab; render(); window.scrollTo(0, 0); },
+  tab: (d) => {
+    // Leaving the workout screen pauses the timer; it waits there, ready to restart.
+    if (ui.tab === 'train' && d.tab !== 'train' && state.activeRoutine) { pauseActive(state.activeRoutine); save(); }
+    if (d.tab === 'train') ui.preview = null;
+    ui.tab = d.tab;
+    render();
+    window.scrollTo(0, 0);
+  },
   'ex-info': (d) => { ui.info = { ex: d.ex, note: d.note }; render(); },
   'info-close': () => { ui.info = null; render(); },
   'close-summary': () => { ui.summary = null; ui.groupAnswers = null; render(); },

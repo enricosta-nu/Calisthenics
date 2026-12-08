@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ROUTINES, EXERCISES, routineById } from '../js/routines.js';
+import { ROUTINES, EXERCISES, routineById, interval } from '../js/routines.js';
 import {
   READY_SECS, exercisesClash, blockClashes, blockRounds, timingFields, adjustTiming, applyOverrides, isWorkout, blockPhases, blockDuration, phaseAt, blockTitle, startRoutine, routineElapsed,
-  finishRoutine, normalizeState, defaultState, workoutTimeline, howToSteps, startRecovery, recoveryLeft,
+  finishRoutine, normalizeState, defaultState, workoutTimeline, howToSteps, startRecovery, recoveryLeft, SWITCH_SECS,
 } from '../js/logic.js';
 
 test('every routine item points at a known exercise', () => {
@@ -36,17 +36,38 @@ test('default tabata is 12 min of 20/10: 3 circuits of 8 intervals, cycling thro
   assert.equal(work[23].round, 3);
   assert.equal(blockRounds(tab), 3);
   assert.equal(blockDuration(tab), 12 * 60);
-  // with 5 exercises the list doesn't line up with circuits, but it's still 3 × 4 min
+  // 5 exercises, one of them two-sided (pistol squat: 2 turns), so 6 turns that don't line up
+  // with circuits of 8; it's still 3 × 4 min and circuit 2 picks up where the list left off
   const five = blockPhases(routineById.a12.blocks[3]).filter((p) => p.kind === 'work');
-  assert.equal(five[8].item.ex, 'australian'); // circuit 2 picks up where the list left off
+  assert.deepEqual(five.slice(2, 4).map((p) => [p.item.ex, p.side]), [['pistol-squat', 1], ['pistol-squat', 2]]);
+  assert.equal(five[8].item.ex, 'pistol-squat');
   assert.equal(blockRounds(routineById.a12.blocks[3]), 3);
 });
 
 test('tabata with explicit rounds keeps them', () => {
   const tab = routineById.a8.blocks[0];
   assert.equal(tab.minutes, undefined);
-  assert.equal(blockPhases(tab).filter((p) => p.kind === 'work').length, 16);
+  // 4 rounds: the side leg raise alternates sides, right in rounds 1 and 3, left in 2 and 4
+  const work = blockPhases(tab).filter((p) => p.kind === 'work');
+  assert.equal(work.length, 16);
+  assert.deepEqual(work.filter((p) => p.item.ex === 'side-leg-raise').map((p) => p.side), [1, 2, 1, 2]);
 });
+
+test('two-sided exercises alternate sides by round, both sides where alternating cannot even out', () => {
+  const turns = (b) => blockPhases(b).slice(1).map((x) => (x.kind === 'work' ? `${x.item.ex}${x.side ? (x.side === 1 ? ':R' : ':L') : ''}` : x.switch ? 'switch' : `rest${x.secs}`));
+  // even rounds: right, left, right, left
+  assert.deepEqual(turns(interval({ rounds: 2, work: 20, roundRest: 30 }, ['push-up', 'side-plank'])),
+    ['push-up', 'side-plank:R', 'rest30', 'push-up', 'side-plank:L']);
+  // odd rounds: the last round does both, with a short switch when there's no rest
+  assert.deepEqual(turns(interval({ rounds: 3, work: 20, roundRest: 30 }, ['side-plank'])),
+    ['side-plank:R', 'rest30', 'side-plank:L', 'rest30', 'side-plank:R', 'switch', 'side-plank:L']);
+  assert.equal(blockPhases(interval({ rounds: 3, work: 20, roundRest: 30 }, ['side-plank'])).find((x) => x.switch).secs, SWITCH_SECS);
+  // a single pass does both sides, using the block's rest to switch
+  assert.deepEqual(turns(interval({ rounds: 1, work: 20, rest: 10 }, ['side-plank', 'plank'])),
+    ['side-plank:R', 'switch', 'side-plank:L', 'rest10', 'plank']);
+  assert.equal(blockPhases(interval({ rounds: 1, work: 20, rest: 10 }, ['side-plank', 'plank'])).find((x) => x.switch).secs, 10);
+});
+
 
 test('amrap, emom and circuit timelines', () => {
   const amrap = { kind: 'amrap', minutes: 12, items: [] };
