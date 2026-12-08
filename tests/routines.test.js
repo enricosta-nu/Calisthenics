@@ -47,29 +47,27 @@ test('default tabata is 12 min of 20/10: 3 circuits of 8 intervals, cycling thro
 test('tabata with explicit rounds keeps them', () => {
   const tab = routineById.a8.blocks[0];
   assert.equal(tab.minutes, undefined);
-  // 4 rounds of 4 exercises, side leg raise on both sides: 5 turns a round
-  assert.equal(blockPhases(tab).filter((p) => p.kind === 'work').length, 20);
+  // 4 rounds: the side leg raise alternates sides, right in rounds 1 and 3, left in 2 and 4
+  const work = blockPhases(tab).filter((p) => p.kind === 'work');
+  assert.equal(work.length, 16);
+  assert.deepEqual(work.filter((p) => p.item.ex === 'side-leg-raise').map((p) => p.side), [1, 2, 1, 2]);
 });
 
-test('two-sided exercises: left then right, with a switch when the block has no rest', () => {
-  const noRest = interval({ rounds: 2, work: 20, roundRest: 30 }, ['push-up', 'side-plank']);
-  const p = blockPhases(noRest).slice(1, 6).map((x) => [x.kind, x.secs, x.item?.ex ?? x.next.ex, x.side ?? x.nextSide, Boolean(x.switch)]);
-  assert.deepEqual(p, [
-    ['work', 20, 'push-up', undefined, false],
-    ['work', 20, 'side-plank', 1, false],
-    ['rest', SWITCH_SECS, 'side-plank', 2, true],
-    ['work', 20, 'side-plank', 2, false],
-    ['rest', 30, 'push-up', undefined, false],
-  ]);
-  // with a rest between exercises, the switch uses it
-  const withRest = blockPhases(interval({ rounds: 1, work: 20, rest: 10 }, ['side-plank', 'plank']));
-  assert.deepEqual(withRest.slice(1, 4).map((x) => [x.kind, x.secs, x.side ?? x.nextSide]), [['work', 20, 1], ['rest', 10, 2], ['work', 20, 2]]);
+test('two-sided exercises alternate sides by round, both sides where alternating cannot even out', () => {
+  const turns = (b) => blockPhases(b).slice(1).map((x) => (x.kind === 'work' ? `${x.item.ex}${x.side ? (x.side === 1 ? ':R' : ':L') : ''}` : x.switch ? 'switch' : `rest${x.secs}`));
+  // even rounds: right, left, right, left
+  assert.deepEqual(turns(interval({ rounds: 2, work: 20, roundRest: 30 }, ['push-up', 'side-plank'])),
+    ['push-up', 'side-plank:R', 'rest30', 'push-up', 'side-plank:L']);
+  // odd rounds: the last round does both, with a short switch when there's no rest
+  assert.deepEqual(turns(interval({ rounds: 3, work: 20, roundRest: 30 }, ['side-plank'])),
+    ['side-plank:R', 'rest30', 'side-plank:L', 'rest30', 'side-plank:R', 'switch', 'side-plank:L']);
+  assert.equal(blockPhases(interval({ rounds: 3, work: 20, roundRest: 30 }, ['side-plank'])).find((x) => x.switch).secs, SWITCH_SECS);
+  // a single pass does both sides, using the block's rest to switch
+  assert.deepEqual(turns(interval({ rounds: 1, work: 20, rest: 10 }, ['side-plank', 'plank'])),
+    ['side-plank:R', 'switch', 'side-plank:L', 'rest10', 'plank']);
+  assert.equal(blockPhases(interval({ rounds: 1, work: 20, rest: 10 }, ['side-plank', 'plank'])).find((x) => x.switch).secs, 10);
 });
 
-test('generated workouts keep their length with two-sided exercises', () => {
-  const block = interval({ rounds: 5, work: 25, roundRest: 30 }, ['pistol-squat', 'side-plank']);
-  assert.ok(blockDuration(block) > blockDuration({ ...block, items: [{ ex: 'squat' }, { ex: 'plank' }] }));
-});
 
 test('amrap, emom and circuit timelines', () => {
   const amrap = { kind: 'amrap', minutes: 12, items: [] };

@@ -11,7 +11,7 @@ import {
   routineOf, blockRounds, timingFields, adjustTiming, applyOverrides,
   INTENSITY_RANGE, intensityOf, applyIntensity, intensify, FEELINGS, feelingOf, intensityAdvice, rateSession,
   trainingHistory, dayKey, effectiveProfile,
-  workoutTimeline, howToSteps, READY_SECS, isSided, startRecovery, recoveryLeft, RECOVERY_OPTIONS,
+  workoutTimeline, howToSteps, READY_SECS, isSided, alternatesSides, startRecovery, recoveryLeft, RECOVERY_OPTIONS,
   INTENSITY, levelFor, GROUP_FEELINGS, trainedGroups, rateGroup, groupAdvice, answerGroupAdvice, BACKUP_EVERY, workoutsSinceBackup,
 } from './logic.js';
 import { figureSvg, animateFigures } from './figures.js';
@@ -130,13 +130,12 @@ const secondsSpoken = (n) => (n === 60 ? t('1 minute') : n % 60 === 0 ? t('{n} m
   : n > 60 ? t('1 minute {s} seconds', { s: n % 60 }) : t('{n} seconds', { n }));
 const exSpoken = (it, side) => {
   const ex = EXERCISES[it.ex];
-  const base = it.reps != null ? `${it.reps} ${ex.name}` : it.text ? `${it.text} ${ex.name}` : ex.name;
-  if (side) return `${base}, ${sideName(side)}`;
-  return isSided(it) ? `${base}, ${t('each side')}` : base;
+  const name = withSide(ex.name, side);
+  const base = it.reps != null ? `${it.reps} ${name}` : it.text ? `${it.text} ${name}` : name;
+  return !side && isSided(it) ? `${base}, ${t('each side')}` : base;
 };
-// Turns of a two-sided exercise: left first, then right.
-const sideName = (side) => (side === 1 ? t('left side') : t('right side'));
-const withSide = (name, side) => (side ? `${name} · ${sideName(side)}` : name);
+// A turn of a two-sided exercise: "Side plank (right)" / "Plank laterale destro". 1 = right, 2 = left.
+const withSide = (name, side) => (side ? t(side === 1 ? '{name} (right)' : '{name} (left)', { name }) : name);
 
 // What to say when a phase starts.
 function phaseCue(block, phase, a) {
@@ -145,7 +144,7 @@ function phaseCue(block, phase, a) {
   if (phase.kind !== 'work') return '';
   if (block.kind === 'amrap') return t('Go! As many rounds as you can');
   if (block.kind === 'emom') return phase.round === 1 ? `${t('Go!')} ${block.items.map(exSpoken).join(', ')}` : t('Round {n}', { n: phase.round });
-  return phase.side ? `${EXERCISES[phase.item.ex].name}, ${sideName(phase.side)}` : EXERCISES[phase.item.ex].name;
+  return withSide(EXERCISES[phase.item.ex].name, phase.side);
 }
 
 // When a block starts: what comes first.
@@ -575,7 +574,7 @@ function itemList(block, current, swap) {
     return `
       <li class="${it === current ? 'current' : ''}">
         <details ${open ? 'open' : ''}>
-          <summary>${amt ? `<span class="amt">${esc(amt)}</span>` : ''}${esc(ex.name)}${isSided(it) ? ` <span class="muted">· ${t('each side')}</span>` : ''}${it.note ? ` <span class="muted">· ${esc(t(it.note))}</span>` : ''}</summary>
+          <summary>${amt ? `<span class="amt">${esc(amt)}</span>` : ''}${esc(ex.name)}${isSided(it) ? ` <span class="muted">· ${t(alternatesSides(block) ? 'alternate sides' : 'each side')}</span>` : ''}${it.note ? ` <span class="muted">· ${esc(t(it.note))}</span>` : ''}</summary>
           ${howToCard(it, null, true)}
           ${canSwap ? `<button class="btn text swap" data-action="swap" data-scope="${swap.scope}" data-b="${swap.b}" data-i="${i}">↻ ${t('Swap exercise')}</button>` : ''}
         </details>

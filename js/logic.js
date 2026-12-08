@@ -198,16 +198,34 @@ export const RECOVERY_OPTIONS = [0, 30, 60, 90, 120, 180];
 
 const itemWork = (block, it) => it.secs ?? block.work;
 
-// One side at a time (side plank, pistol squat, archer moves…): both sides get trained. In timed
-// intervals the exercise takes two turns, left then right, with a short switch between them when
-// the block has no rest; in self-paced blocks its reps or seconds are per side.
+// One side at a time (side plank, pistol squat, archer moves…): both sides get trained.
+//  - Blocks of rounds alternate the side every round (right, left, right…); generated ones get an
+//    even number of rounds, so both sides get the same work.
+//  - Where alternating can't even out (a single pass, an odd last round, the 12-minute Tabata's
+//    3 circuits), the exercise takes two turns in a row, right then left, with a short switch
+//    between them when the block has no rest.
+//  - In self-paced blocks (AMRAP, EMOM, circuits) its reps or seconds are per side.
+// side: 1 = right, 2 = left.
 export const SWITCH_SECS = 5;
 export const isSided = (it) => Boolean(EXERCISES[it.ex]?.sides);
 const slotsOf = (items) => items.flatMap((it) => (isSided(it) ? [{ it, side: 1 }, { it, side: 2 }] : [{ it }]));
 
+// The turns of one round of a block of rounds: one side per round, both in an odd last round.
+function roundSlots(block, round) {
+  const both = block.rounds % 2 === 1 && round === block.rounds;
+  return block.items.flatMap((it) => {
+    if (!isSided(it)) return [{ it }];
+    if (both) return [{ it, side: 1 }, { it, side: 2 }];
+    return [{ it, side: round % 2 === 1 ? 1 : 2 }];
+  });
+}
+
+// Whether a block alternates sides by round (true) or does both sides each time (false).
+export const alternatesSides = (block) => block.kind === 'interval' && !block.minutes && block.rounds >= 2;
+
 // The rest after a turn: a switch between the two sides of one exercise, else the block's rest.
 function restAfter(block, slot, next, lastOfList) {
-  if (slot.side === 1) return { secs: block.rest > 0 ? block.rest : SWITCH_SECS, switch: true };
+  if (!lastOfList && slot.side === 1 && next?.it === slot.it && next.side === 2) return { secs: block.rest > 0 ? block.rest : SWITCH_SECS, switch: true };
   return { secs: lastOfList ? block.roundRest : block.rest, switch: false };
 }
 
@@ -241,17 +259,15 @@ export function blockPhases(block) {
       t += rest;
     }
   } else {
-    const slots = slotsOf(block.items);
-    for (let round = 1; round <= block.rounds; round++) {
-      slots.forEach((slot, i) => {
-        phases.push({ kind: 'work', secs: itemWork(block, slot.it), round, item: slot.it, side: slot.side });
-        const lastOfRound = i === slots.length - 1;
-        if (lastOfRound && round === block.rounds) return;
-        const next = lastOfRound ? slots[0] : slots[i + 1];
-        const r = restAfter(block, slot, next, lastOfRound);
-        if (r.secs > 0) phases.push({ kind: 'rest', secs: r.secs, round, next: next.it, nextSide: next.side, switch: r.switch });
-      });
-    }
+    const seq = [];
+    for (let round = 1; round <= block.rounds; round++) for (const slot of roundSlots(block, round)) seq.push({ ...slot, round });
+    seq.forEach((slot, i) => {
+      phases.push({ kind: 'work', secs: itemWork(block, slot.it), round: slot.round, item: slot.it, side: slot.side });
+      const next = seq[i + 1];
+      if (!next) return;
+      const r = restAfter(block, slot, next, next.round !== slot.round);
+      if (r.secs > 0) phases.push({ kind: 'rest', secs: r.secs, round: slot.round, next: next.it, nextSide: next.side, switch: r.switch });
+    });
   }
   return phases;
 }

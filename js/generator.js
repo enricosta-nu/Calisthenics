@@ -448,13 +448,14 @@ function easyBlock(type, title, secs, rand, first, profile) {
   return interval({ rounds: 1, work, title }, chosen);
 }
 
-// A two-sided exercise doubles its turns in timed intervals: take rounds off (not below 3) so
-// the block keeps close to the time it was given.
+// A two-sided exercise alternates sides by round: give the block an even number of rounds (the
+// one closer to its time, e.g. 6 instead of 7) so both sides get the same work.
 function fitSides(block, target) {
-  if (block.kind !== 'interval' || block.minutes || !block.items.some(isSided)) return block;
-  let b = block;
-  while (b.rounds > 3 && blockDuration(b) > target * 1.15) b = { ...b, rounds: b.rounds - 1 };
-  return b;
+  if (block.kind !== 'interval' || block.minutes || block.rounds < 2 || block.rounds % 2 === 0 || !block.items.some(isSided)) return block;
+  const down = { ...block, rounds: block.rounds - 1 };
+  const up = { ...block, rounds: block.rounds + 1 };
+  if (down.rounds < 2) return up;
+  return Math.abs(blockDuration(down) - target) <= Math.abs(blockDuration(up) - target) ? down : up;
 }
 
 export function workoutDuration(workout) {
