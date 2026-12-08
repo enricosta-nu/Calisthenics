@@ -344,3 +344,13 @@ test('with a bar at Intermediate, every workout has pull-ups or chin-ups', () =>
     }
   }
 });
+
+test('without a bar, the pull slots of a Tabata go to upper body or core, not extra legs', () => {
+  const profile = { level: 1, equipment: [] };
+  for (const seed of SEEDS) {
+    const w = generateWorkout({ minutes: 60, plan: ['opener-strength', 'skill-intervals', 'tabata', 'skill-holds'], seed, profile });
+    const tab = w.blocks.find((b) => b.module === 'tabata');
+    const legs = tab.items.filter((it) => EXERCISES[it.ex].mg === 'legs').length;
+    assert.ok(legs <= 2, `seed ${seed}: ${legs} leg moves in ${tab.items.map((x) => x.ex)}`);
+  }
+});

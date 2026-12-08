@@ -201,13 +201,16 @@ function pickExercise(group, types, ctx, exclude, avoid = new Set(), neighbours 
     (e) => e.g[0] === group && clear(e),
     (e) => e.g[0] === group,
     (e) => e.g.includes(group),
+    // Nothing of this group fits (no bar for a pull): another upper-body or core move, not legs,
+    // which have their own slots.
+    (e) => e.g.length > 0 && (group === 'legs' || !e.g.includes('legs')),
     (e) => e.g.length > 0,
   ];
   const candidates = (fits, strict, fresh, stretch) => Object.entries(EXERCISES).filter(([id, e]) =>
     types.includes(e.t) && !exclude.has(id) && usable(e, profile, stretch) && fits(e) && (!strict || noClash(id))
     && (!fresh || !ctx.used[id]));
   // Not yet in this workout first (one level up if needed), then repeats, then any group.
-  const passes = [[true, false, tiers.slice(0, 3)], [true, true, tiers.slice(0, 3)], [false, false, tiers]];
+  const passes = [[true, false, tiers.slice(0, 4)], [true, true, tiers.slice(0, 4)], [false, false, tiers]];
   let pool = [];
   search: for (const strict of [true, false]) {
     for (const [fresh, stretch, fitsList] of passes) {
