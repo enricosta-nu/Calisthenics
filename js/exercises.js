@@ -70,7 +70,7 @@ export const EXERCISES = {
 
   // core
   'plank': x('Plank', ['core'], 'hold', secs(30), 'On the forearms, squeeze glutes, ribs down.'),
-  'side-plank': x('Side plank', ['core'], 'hold', secs(25), 'On one forearm, hips high, body in a straight line. Switch sides halfway.'),
+  'side-plank': x('Side plank', ['core'], 'hold', secs(25), 'On one forearm, hips high, body in a straight line.'),
   'hollow-hold': x('Hollow hold', ['core'], 'hold', secs(25), 'Lower back glued to the floor, arms and legs extended.'),
   'hollow-rock': x('Hollow rock', ['core'], 'reps', reps(15), 'Hollow position, rock back and forth without losing the shape.'),
   'leg-raise': x('Leg raise', ['core'], 'reps', reps(12), 'Lying down, straight legs up to vertical and lower slowly.'),
@@ -90,7 +90,7 @@ export const EXERCISES = {
   'lunge': x('Lunge', ['legs'], 'reps', reps(12), 'Step forward, back knee to the floor, alternate legs.'),
   'lateral-lunge': x('Lateral lunge', ['legs'], 'reps', reps(10), 'Step wide to the side, sit into that hip, other leg straight.'),
   'bulgarian-split-squat': x('Bulgarian split squat', ['legs'], 'reps', reps(8), 'Rear foot on a bench, reps per side.'),
-  'pistol-squat': x('Pistol squat', ['legs'], 'reps', reps(5), 'Single leg, free leg straight in front. Alternate sides.'),
+  'pistol-squat': x('Pistol squat', ['legs'], 'reps', reps(5), 'Single leg, free leg straight in front.'),
   'sissy-squat': x('Sissy squat', ['legs'], 'reps', reps(8), 'On the balls of the feet, knees forward, lean back, hips extended.'),
   'glute-bridge': x('Glute bridge', ['legs'], 'reps', reps(15), 'Lying on your back, drive the hips up, squeeze the glutes.'),
   'single-leg-bridge': x('Single-leg glute bridge', ['legs'], 'reps', reps(10), 'One foot on the floor, the other leg up; drive the hips up, keep them level. Reps per side.'),
@@ -198,6 +198,13 @@ export const REFERENCE = {
   'single-leg-rdl': R('legs', 2, NONE, false, 'Hamstrings, gluteus maximus', 'Gluteus medius, lower back, adductors'),
   'nordic-curl': R('legs', 3, NONE, false, 'Hamstrings', 'Gluteus maximus, calves'),
 };
+
+// One side at a time: both sides are trained (see isSided in logic.js).
+export const SIDED = [
+  'side-plank', 'archer-pull-up', 'archer-push-up', 'one-arm-hang-rotation', 'pistol-squat', 'bulgarian-split-squat',
+  'single-leg-bridge', 'single-leg-rdl', 'side-leg-raise', 'shoulder-stretch', 'hip-flexor-stretch', 'leg-swings',
+];
+for (const id of SIDED) EXERCISES[id].sides = true;
 
 for (const [id, ref] of Object.entries(REFERENCE)) {
   if (!EXERCISES[id]) throw new Error(`REFERENCE entry without an exercise: ${id}`);

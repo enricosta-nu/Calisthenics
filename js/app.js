@@ -11,7 +11,7 @@ import {
   routineOf, blockRounds, timingFields, adjustTiming, applyOverrides,
   INTENSITY_RANGE, intensityOf, applyIntensity, intensify, FEELINGS, feelingOf, intensityAdvice, rateSession,
   trainingHistory, dayKey, effectiveProfile,
-  workoutTimeline, howToSteps, READY_SECS, startRecovery, recoveryLeft, RECOVERY_OPTIONS,
+  workoutTimeline, howToSteps, READY_SECS, isSided, startRecovery, recoveryLeft, RECOVERY_OPTIONS,
   INTENSITY, levelFor, GROUP_FEELINGS, trainedGroups, rateGroup, groupAdvice, answerGroupAdvice, BACKUP_EVERY, workoutsSinceBackup,
 } from './logic.js';
 import { figureSvg, animateFigures } from './figures.js';
@@ -128,18 +128,24 @@ function bestVoice(lang) {
 
 const secondsSpoken = (n) => (n === 60 ? t('1 minute') : n % 60 === 0 ? t('{n} minutes', { n: n / 60 })
   : n > 60 ? t('1 minute {s} seconds', { s: n % 60 }) : t('{n} seconds', { n }));
-const exSpoken = (it) => {
+const exSpoken = (it, side) => {
   const ex = EXERCISES[it.ex];
-  return it.reps != null ? `${it.reps} ${ex.name}` : it.text ? `${it.text} ${ex.name}` : ex.name;
+  const base = it.reps != null ? `${it.reps} ${ex.name}` : it.text ? `${it.text} ${ex.name}` : ex.name;
+  if (side) return `${base}, ${sideName(side)}`;
+  return isSided(it) ? `${base}, ${t('each side')}` : base;
 };
+// Turns of a two-sided exercise: left first, then right.
+const sideName = (side) => (side === 1 ? t('left side') : t('right side'));
+const withSide = (name, side) => (side ? `${name} · ${sideName(side)}` : name);
 
 // What to say when a phase starts.
 function phaseCue(block, phase, a) {
-  if (phase.kind === 'rest') return t('Rest. Next: {ex}', { ex: exSpoken(phase.next) });
+  if (phase.kind === 'rest' && phase.switch) return t('Switch side');
+  if (phase.kind === 'rest') return t('Rest. Next: {ex}', { ex: exSpoken(phase.next, phase.nextSide) });
   if (phase.kind !== 'work') return '';
   if (block.kind === 'amrap') return t('Go! As many rounds as you can');
   if (block.kind === 'emom') return phase.round === 1 ? `${t('Go!')} ${block.items.map(exSpoken).join(', ')}` : t('Round {n}', { n: phase.round });
-  return EXERCISES[phase.item.ex].name;
+  return phase.side ? `${EXERCISES[phase.item.ex].name}, ${sideName(phase.side)}` : EXERCISES[phase.item.ex].name;
 }
 
 // When a block starts: what comes first.
@@ -174,7 +180,7 @@ function cueTick({ key, secs, remaining, into, kind, next }) {
 
 // The exercise a rest or get-ready leads into, as it's spoken.
 function nextSpoken(block, phase) {
-  if (phase.kind === 'rest') return exSpoken(phase.next);
+  if (phase.kind === 'rest') return exSpoken(phase.next, phase.nextSide);
   if (phase.kind === 'ready') return block.kind === 'interval' ? exSpoken(block.items[0]) : blockName(block);
   return '';
 }
@@ -569,7 +575,7 @@ function itemList(block, current, swap) {
     return `
       <li class="${it === current ? 'current' : ''}">
         <details ${open ? 'open' : ''}>
-          <summary>${amt ? `<span class="amt">${esc(amt)}</span>` : ''}${esc(ex.name)}${it.note ? ` <span class="muted">· ${esc(t(it.note))}</span>` : ''}</summary>
+          <summary>${amt ? `<span class="amt">${esc(amt)}</span>` : ''}${esc(ex.name)}${isSided(it) ? ` <span class="muted">· ${t('each side')}</span>` : ''}${it.note ? ` <span class="muted">· ${esc(t(it.note))}</span>` : ''}</summary>
           ${howToCard(it, null, true)}
           ${canSwap ? `<button class="btn text swap" data-action="swap" data-scope="${swap.scope}" data-b="${swap.b}" data-i="${i}">↻ ${t('Swap exercise')}</button>` : ''}
         </details>
@@ -723,7 +729,8 @@ function infoSheet({ ex: id, note }) {
 function upNext(phases, index) {
   const next = phases.slice(index + 1, index + 3);
   if (!next.length) return t('Last one!');
-  return next.map((p) => (p.kind === 'rest' ? t('Rest {n}s', { n: p.secs }) : p.item ? EXERCISES[p.item.ex].name : t('Round {n}', { n: p.round }))).join(' → ');
+  return next.map((p) => (p.kind === 'rest' ? (p.switch ? t('Switch side') : t('Rest {n}s', { n: p.secs }))
+    : p.item ? withSide(EXERCISES[p.item.ex].name, p.side) : t('Round {n}', { n: p.round }))).join(' → ');
 }
 
 function blockHeader(a, block) {
@@ -821,8 +828,8 @@ function renderTimer(a, block, phases) {
   let label;
   let sub = rounds ? t('Round {n} of {total}', { n: p.round, total: rounds }) : '';
   if (p.kind === 'ready') label = t('Get ready');
-  else if (p.kind === 'rest') label = t('Rest');
-  else if (block.kind === 'interval') label = EXERCISES[p.item.ex].name + (amountOf(p.item) && p.item.secs == null ? ` · ${amountOf(p.item)}` : '');
+  else if (p.kind === 'rest') label = p.switch ? t('Switch side') : t('Rest');
+  else if (block.kind === 'interval') label = withSide(EXERCISES[p.item.ex].name, p.side) + (amountOf(p.item) && p.item.secs == null ? ` · ${amountOf(p.item)}` : '');
   else label = block.kind === 'amrap' ? t('As many rounds as you can') : t('Round {n}: do the list', { n: p.round });
   if (block.kind === 'amrap') sub = t('{n} rounds so far', { n: a.results[a.block].rounds });
   // During work: this exercise; during rest or get-ready: the next one, to prepare.

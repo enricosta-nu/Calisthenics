@@ -2,7 +2,7 @@
 // Pure and seeded, so the same options + seed always give the same workout.
 import { EXERCISES } from './exercises.js';
 import { interval, tabata, amrap, emom, circuit } from './routines.js';
-import { blockDuration, clamp, exercisesClash, levelFor } from './logic.js';
+import { blockDuration, clamp, exercisesClash, levelFor, isSided } from './logic.js';
 import { FOCUS, DEFAULT_PROFILE, moduleById } from './options.js';
 
 export { MODULES, PARTS, FOCUS, SUGGEST_MINUTES, CREATE_MINUTES } from './options.js';
@@ -443,8 +443,18 @@ function easyBlock(type, title, secs, rand, first, profile) {
   const ids = Object.keys(EXERCISES).filter((id) => EXERCISES[id].t === type && id !== first && id !== 'stretching' && !needsBar(id));
   const k = clamp(Math.round(secs / 45), 3, ids.length + (first ? 1 : 0));
   const chosen = [...(first ? [first] : []), ...shuffle(rand, ids)].slice(0, k);
-  const work = Math.round(secs / k / 5) * 5;
+  const turns = chosen.reduce((n, id) => n + (isSided({ ex: id }) ? 2 : 1), 0); // both sides of a stretch
+  const work = Math.round(secs / turns / 5) * 5;
   return interval({ rounds: 1, work, title }, chosen);
+}
+
+// A two-sided exercise doubles its turns in timed intervals: take rounds off (not below 3) so
+// the block keeps close to the time it was given.
+function fitSides(block, target) {
+  if (block.kind !== 'interval' || block.minutes || !block.items.some(isSided)) return block;
+  let b = block;
+  while (b.rounds > 3 && blockDuration(b) > target * 1.15) b = { ...b, rounds: b.rounds - 1 };
+  return b;
 }
 
 export function workoutDuration(workout) {
@@ -471,7 +481,7 @@ export function generateWorkout({
   const ctx = { rand, focus, profile, history, used: {}, usage };
   const blocks = [];
   if (warmup) blocks.push({ ...easyBlock('warmup', 'Warm-up', warm, rand, 'jumping-jacks', profile), module: 'warmup' });
-  plan.forEach((m, i) => blocks.push({ ...BUILDERS[m](targets[i], ctx), module: m }));
+  plan.forEach((m, i) => blocks.push({ ...fitSides(BUILDERS[m](targets[i], ctx), targets[i]), module: m }));
   if (warmup) blocks.push({ ...easyBlock('stretch', 'Cool-down', cool, rand, null, profile), module: 'cooldown' });
 
   const focusName = FOCUS.find((f) => f.id === focus)?.name ?? 'Balanced';

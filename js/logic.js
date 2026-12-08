@@ -198,6 +198,19 @@ export const RECOVERY_OPTIONS = [0, 30, 60, 90, 120, 180];
 
 const itemWork = (block, it) => it.secs ?? block.work;
 
+// One side at a time (side plank, pistol squat, archer moves…): both sides get trained. In timed
+// intervals the exercise takes two turns, left then right, with a short switch between them when
+// the block has no rest; in self-paced blocks its reps or seconds are per side.
+export const SWITCH_SECS = 5;
+export const isSided = (it) => Boolean(EXERCISES[it.ex]?.sides);
+const slotsOf = (items) => items.flatMap((it) => (isSided(it) ? [{ it, side: 1 }, { it, side: 2 }] : [{ it }]));
+
+// The rest after a turn: a switch between the two sides of one exercise, else the block's rest.
+function restAfter(block, slot, next, lastOfList) {
+  if (slot.side === 1) return { secs: block.rest > 0 ? block.rest : SWITCH_SECS, switch: true };
+  return { secs: lastOfList ? block.roundRest : block.rest, switch: false };
+}
+
 // The timeline of a timed block, starting with a short "get ready".
 // Returns null for untimed circuits.
 export function blockPhases(block) {
@@ -210,28 +223,33 @@ export function blockPhases(block) {
       phases.push({ kind: 'work', secs: block.every, round, items: block.items });
     }
   } else if (block.minutes) {
-    // Cycle through the list until the clock runs out.
+    // Cycle through the list until the clock runs out (a two-sided exercise takes two turns).
     const total = block.minutes * 60;
-    const n = block.items.length;
+    const slots = slotsOf(block.items);
+    const n = slots.length;
     const perRound = block.circuit ?? n;
     for (let i = 0, t = 0; t < total; i++) {
-      const it = block.items[i % n];
+      const slot = slots[i % n];
+      const next = slots[(i + 1) % n];
       const round = Math.floor(i / perRound) + 1;
-      const work = Math.min(itemWork(block, it), total - t);
-      phases.push({ kind: 'work', secs: work, round, item: it });
+      const work = Math.min(itemWork(block, slot.it), total - t);
+      phases.push({ kind: 'work', secs: work, round, item: slot.it, side: slot.side });
       t += work;
-      const rest = Math.min(i % n === n - 1 ? block.roundRest : block.rest, total - t);
-      if (rest > 0) phases.push({ kind: 'rest', secs: rest, round, next: block.items[(i + 1) % n] });
+      const r = restAfter(block, slot, next, i % n === n - 1);
+      const rest = Math.min(r.secs, total - t);
+      if (rest > 0) phases.push({ kind: 'rest', secs: rest, round, next: next.it, nextSide: next.side, switch: r.switch });
       t += rest;
     }
   } else {
+    const slots = slotsOf(block.items);
     for (let round = 1; round <= block.rounds; round++) {
-      block.items.forEach((it, i) => {
-        phases.push({ kind: 'work', secs: itemWork(block, it), round, item: it });
-        const lastOfRound = i === block.items.length - 1;
+      slots.forEach((slot, i) => {
+        phases.push({ kind: 'work', secs: itemWork(block, slot.it), round, item: slot.it, side: slot.side });
+        const lastOfRound = i === slots.length - 1;
         if (lastOfRound && round === block.rounds) return;
-        const rest = lastOfRound ? block.roundRest : block.rest;
-        if (rest > 0) phases.push({ kind: 'rest', secs: rest, round, next: lastOfRound ? block.items[0] : block.items[i + 1] });
+        const next = lastOfRound ? slots[0] : slots[i + 1];
+        const r = restAfter(block, slot, next, lastOfRound);
+        if (r.secs > 0) phases.push({ kind: 'rest', secs: r.secs, round, next: next.it, nextSide: next.side, switch: r.switch });
       });
     }
   }
@@ -275,7 +293,7 @@ export function blockTitle(block) {
       const prefix = block.title ? `${t(block.title)} · ` : '';
       if (block.minutes) return `${prefix}${block.minutes} min · ${block.work}s${rest}`;
       // A single pass through a list reads better as "6 × 45s" than "1 × 45s".
-      const count = block.rounds === 1 ? block.items.length : block.rounds;
+      const count = block.rounds === 1 ? slotsOf(block.items).length : block.rounds;
       return `${prefix}${count} × ${block.work}s${rest}`;
     }
   }
