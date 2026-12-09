@@ -644,4 +644,5 @@ nav { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 10px 30px rgba(4, 14,
 .tl-wave .wave-line, .tl-wave .wave-line.done, .tl-wave .wave-current, .tl-wave .wave-current.done,
 .wave-tide .tl-wave .wave-line, .wave-tide .tl-wave .wave-line.done,
 .wave-thread .tl-wave .wave-line, .wave-sweep .tl-wave .wave-line { filter: none !important; }
-.tl-wave .wave-fill-done { fill: url(#wave-done-fill); stroke: none; }
+.tl-wave .wave-fill-done { fill: var(--wave-fill); fill-opacity: .2; stroke: none; } /* even, so it reads the same on background and cards */
+[data-look="outdoor"] .tl-wave .wave-fill-done { fill-opacity: .14; }
