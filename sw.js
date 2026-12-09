@@ -1,5 +1,5 @@
 // Offline support: cache the app shell, serve cache-first, refresh in the background.
-const CACHE = 'calisthenics-v23';
+const CACHE = 'calisthenics-v24';
 const ASSETS = ['./', 'index.html', 'styles.css', 'js/app.js', 'js/logic.js', 'js/routines.js', 'js/exercises.js', 'js/generator.js', 'js/options.js', 'js/figures.js', 'js/coaching.js', 'js/coaching-it.js', 'js/i18n.js', 'js/i18n-it.js', 'js/i18n-it-exercises.js', 'manifest.webmanifest', 'fonts/manrope-variable.woff2', 'fonts/barlow-600.woff2', 'fonts/barlow-700.woff2', 'fonts/barlow-800.woff2', 'icon.svg'];
 
 self.addEventListener('install', (e) => {
