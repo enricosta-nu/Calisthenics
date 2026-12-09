@@ -122,7 +122,7 @@ export const ROUTINES = [
       emom(75, 6, [r('pull-up', 5), r('push-up', 8)], 'Every 1:15 for ~8 min.'),
       holds('box-pike-handstand', 4, 30),
       holds('wall-handstand', 4, 30),
-      circuit(1, [r('one-arm-hang-rotation', 5, 'each arm')]),
+      circuit(1, [r('one-arm-hang-rotation', 5)]),
       amrap(10, [
         r('pseudo-planche-push-up', 5), s('planche-lean', 20, 'arms wide'), s('rest', 30),
         r('pike-push-up', 2, 'slow tempo'), r('push-up', 2, 'slow tempo'),
@@ -161,5 +161,26 @@ export const ROUTINES = [
     ],
   },
 ];
+
+// Which module (and so which part of the skeleton: opener, skill section, finisher) each block is,
+// from docs/training-schemes.md. Shown as the coloured edge of the blocks in the workout timeline.
+// A plain { part } is a block no module describes (Allenamento 9's short EMOM in the finisher).
+const MODULES_OF = {
+  a1: ['opener-strength', 'tabata', 'skill-holds', 'tabata'],
+  a2: ['opener-strength', 'skill-holds', 'amrap'],
+  a3: ['opener-strength', 'skill-intervals', 'skill-holds', 'amrap'],
+  a4: ['opener-strength', 'skill-intervals', 'skill-holds', 'amrap'],
+  a5: ['opener-strength', 'skill-holds', 'skill-holds', 'tabata'],
+  a6: ['opener-strength', 'skill-holds', 'skill-holds', 'amrap'],
+  a7: ['opener-strength', 'skill-intervals', 'skill-intervals', 'circuit'],
+  a8: ['tabata', 'tabata'],
+  a9: ['opener-emom', 'skill-holds', 'skill-holds', 'skill-holds', 'amrap', { part: 'finisher' }, 'cooldown'],
+  a10: ['opener-emom', 'skill-intervals', 'skill-holds', 'amrap'],
+  a11: ['opener-circuit', 'skill-intervals', 'circuit'],
+  a12: ['opener-strength', 'skill-intervals', 'skill-holds', 'tabata'],
+};
+for (const rt of ROUTINES) {
+  MODULES_OF[rt.id].forEach((m, i) => Object.assign(rt.blocks[i], typeof m === 'string' ? { module: m } : m));
+}
 
 export const routineById = Object.fromEntries(ROUTINES.map((x) => [x.id, x]));

@@ -314,3 +314,12 @@ test('intensity profile: covers the whole timeline, rests low, Tabata higher tha
   assert.ok(workLevel(routineById.a1.blocks[1], { ex: 'push-up' }) > workLevel(routineById.a1.blocks[0], { ex: 'push-up' }));
   assert.ok(workLevel({ kind: 'interval', rounds: 3, items: [] }, { ex: 'archer-pull-up' }) > workLevel({ kind: 'interval', rounds: 3, items: [] }, { ex: 'australian' }));
 });
+
+test('every block of the 12 trainings belongs to a part of the skeleton', async () => {
+  const { partOf } = await import('../js/generator.js');
+  for (const rt of ROUTINES) {
+    for (const [i, b] of rt.blocks.entries()) assert.ok(partOf(b), `${rt.id} block ${i + 1}`);
+  }
+  assert.deepEqual(routineById.a1.blocks.map((b) => partOf(b)), ['opener', 'finisher', 'skill', 'finisher']);
+  assert.equal(partOf(routineById.a9.blocks[5]), 'finisher');
+});
