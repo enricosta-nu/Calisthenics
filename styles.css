@@ -1,35 +1,26 @@
+/* Look: "Marea". Night-blue gradient, glass cards with a whisper of a border, big bold numbers,
+   light blue for what's active, a red dot for "now". One look whatever the phone's light / dark
+   setting. */
 :root {
-  --bg: #f6f6f4;
-  --surface: #ffffff;
-  --surface-2: #eeeeea;
-  --text: #16181d;
-  --muted: #6b6f78;
-  --border: #e2e2dd;
-  --accent: #e8612c;
-  --accent-text: #ffffff;
-  --good: #1f9d55;
-  --warn: #c98a00;
-  --bad: #d64545;
-  --radius: 16px;
-  --muscle: #e23b3b;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1115;
-    --surface: #181b21;
-    --surface-2: #232730;
-    --text: #f4f5f7;
-    --muted: #979ca8;
-    --border: #2a2e37;
-    --accent: #ff7a45;
-    --accent-text: #16181d;
-    --good: #3ecf7a;
-    --warn: #f0b43c;
-    --bad: #ff6b6b;
-    --muscle: #ff5c5c;
-  }
+  --bg: #1c3a63;
+  --surface: rgba(255, 255, 255, .07);
+  --surface-2: rgba(255, 255, 255, .11);
+  --solid: #1f416d; /* sheets, bars and anything that must not show what's behind */
+  --text: #ffffff;
+  --muted: rgba(226, 236, 250, .62);
+  --border: rgba(255, 255, 255, .12);
+  --glass-edge: rgba(255, 255, 255, .10);
+  --accent: #5db4ff;
+  --accent-soft: rgba(93, 180, 255, .28);
+  --accent-ink: #9fd3ff;
+  --accent-text: #062544;
+  --good: #7fe0c4;
+  --warn: #ffd166;
+  --bad: #ff6b6b;
+  --now: #ff4d4d;
+  --radius: 20px;
+  --muscle: #ff5a5a;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -38,7 +29,8 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: linear-gradient(180deg, #1b3157 0%, #23497a 55%, #2c6195 100%) fixed var(--bg);
+  min-height: 100vh;
   color: var(--text);
   font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -245,8 +237,8 @@ button:focus-visible, .btn:focus-within { outline: 2px solid var(--accent); outl
 .preview { margin-top: 10px; }
 .preview > summary { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; cursor: pointer; }
 .preview > summary::-webkit-details-marker { display: none; }
-.preview > summary::after { content: "Show exercises ▾"; font-size: .8rem; color: var(--accent); font-weight: 600; align-self: center; margin-left: 4px; }
-.preview[open] > summary::after { content: "Hide ▴"; }
+.preview > summary::after { content: attr(data-more) " ▾"; font-size: .8rem; color: var(--accent); font-weight: 600; align-self: center; margin-left: 4px; }
+.preview[open] > summary::after { content: attr(data-less) " ▴"; }
 .block-preview { margin-top: 12px; }
 .items { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 2px; }
 .items li { border-radius: 10px; }
@@ -405,9 +397,7 @@ nav button {
   border: 0; background: none; color: var(--muted); font: inherit; font-size: .7rem; font-weight: 600; white-space: nowrap;
   padding: 8px 0 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
 }
-nav button span:not(.lbl) { font-size: 1.3rem; filter: grayscale(1); opacity: .7; }
 nav button.active { color: var(--accent); }
-nav button.active span:not(.lbl) { filter: none; opacity: 1; }
 nav button .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 /* overlay sheets */
@@ -451,3 +441,78 @@ nav button .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis
 
 /* a short note under the profile, e.g. no bar so no pull-ups */
 .hint-line { font-size: .85rem; color: var(--warn); margin: 4px 0 8px; }
+
+/* ---------- look: Marea ---------- */
+/* glass cards: a whisper of a border, no heavy frames */
+.card, .profile-line, .howto-card, .timings, .tile, .preview-card {
+  background: rgba(255, 255, 255, .07) !important; border: 1px solid rgba(255, 255, 255, .10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.card { border-radius: 22px; }
+.phase-work, .phase-rest { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06) !important; }
+.eyebrow { color: var(--muted) !important; letter-spacing: .06em; }
+h1, h2, h3 { color: #fff; }
+
+/* pills */
+.chip, .pill, .btn.secondary, .btn.ghost, .stepper button {
+  background: rgba(255, 255, 255, .09) !important; color: #fff !important; border: 1px solid rgba(255, 255, 255, .10) !important;
+}
+.chip.on { background: rgba(93, 180, 255, .28) !important; color: #9fd3ff !important; border-color: rgba(140, 200, 255, .45) !important;
+  box-shadow: 0 0 18px rgba(93, 180, 255, .25); }
+.btn.primary { background: #5db4ff; color: #062544; }
+.btn.text, .more { color: #8fcbff !important; }
+.btn.text.danger { color: var(--bad) !important; }
+.banner { background: rgba(93, 180, 255, .25); color: #fff; }
+
+/* the timer: a big bold number on the glass, no box */
+.big-clock { background: transparent !important; }
+.big-clock .clock { font-size: 5.4rem; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+.phase-work .phase-label { color: #9fd3ff; }
+.phase-rest .phase-label { color: var(--good); }
+.bar { background: rgba(255, 255, 255, .12); }
+.bar span { background: linear-gradient(90deg, #4d9be6, #9fd3ff); }
+.phase-rest .bar span { background: var(--good); }
+
+/* timeline: soft translucent blocks, a red dot for "now" */
+.tl-seg { background: rgba(255, 255, 255, .10) !important; color: var(--muted); }
+.tl-seg.part-opener { background: rgba(93, 180, 255, .30) !important; }
+.tl-seg.part-skill { background: rgba(127, 224, 196, .26) !important; }
+.tl-seg.part-finisher { background: rgba(255, 209, 102, .26) !important; }
+.tl-seg.current { outline: 2px solid rgba(255, 255, 255, .9); color: #fff; }
+.tl-ph i.work { background: rgba(255, 255, 255, .14); }
+.tl-ph i.rest { background: repeating-linear-gradient(135deg, transparent 0 3px, rgba(28, 58, 99, .55) 3px 6px); }
+.tl-gap { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .10) 0 3px, transparent 3px 6px) !important; outline: 0 !important; }
+.tl-marker { left: 50%; right: auto; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  background: #ff4d4d; box-shadow: 0 0 0 3px #fff, 0 0 12px rgba(255, 77, 77, .7); }
+.tl-legend i { background: rgba(255, 255, 255, .25); }
+.tl-legend i.rest { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .25) 0 3px, transparent 3px 6px); outline: 0; }
+
+/* figures: white on the glass */
+.fig .body { stroke: #fff; }
+.fig .far { stroke: #cfe3ff; opacity: .4; }
+.fig .head { fill: #fff; }
+.fig .floor { stroke: rgba(255, 255, 255, .22); }
+.fig .prop { stroke: #9fc2e8; }
+.fig .prop-thin { stroke: rgba(255, 255, 255, .25); }
+.fig .prop-box { fill: rgba(255, 255, 255, .10); stroke: rgba(255, 255, 255, .2); }
+.fig .prop-wall { stroke: rgba(255, 255, 255, .3); }
+.howto-card .fig-box, .info-sheet .fig-box { background: rgba(0, 20, 50, .25) !important; }
+
+/* sheets */
+.sheet { background: var(--solid) !important; color: #fff; border-top: 1px solid rgba(255, 255, 255, .12); }
+#overlay { background: rgba(6, 18, 38, .55); }
+
+/* floating tab bar with line icons */
+nav { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); width: auto; border-radius: 28px;
+  background: rgba(40, 75, 120, .72) !important; border: 1px solid rgba(255, 255, 255, .12) !important;
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); padding: 6px; }
+nav button { border-radius: 22px; color: rgba(226, 236, 250, .8) !important; }
+nav button.active { background: rgba(10, 30, 60, .45); color: #8fcbff !important; }
+
+.hint-line { color: var(--warn); }
+.name-field input { background: rgba(255, 255, 255, .08); color: #fff; border: 1px solid rgba(255, 255, 255, .12); }
+
+.sticky-actions { background: rgba(31, 65, 109, .92) !important; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid rgba(255, 255, 255, .10); }
+
+nav button svg { width: 24px; height: 24px; }

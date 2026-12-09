@@ -563,7 +563,7 @@ function routineCards(list, { upNext = false, deletable = false } = {}) {
         </div>
         ${intensityControl(base.id)}
         <details class="preview">
-          <summary>${rt.blocks.map((b) => `<span class="tag">${esc(blockName(b))}</span>`).join('')}</summary>
+          <summary data-more="${t('Show exercises')}" data-less="${t('Hide')}">${rt.blocks.map((b) => `<span class="tag">${esc(blockName(b))}</span>`).join('')}</summary>
           ${workoutBlocks(rt)}
           ${deletable ? `<button class="btn text danger" data-action="custom-delete" data-id="${esc(rt.id)}">${t('Delete this workout')}</button>` : ''}
         </details>

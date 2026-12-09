@@ -263,6 +263,8 @@ export const IT = {
   'each side': 'per lato',
   'alternate sides': 'alterna i lati',
   preview: 'anteprima',
+  'Show exercises': 'Mostra esercizi',
+  Hide: 'Nascondi',
   'No pull-up bar in your equipment, so no pull-ups. If you have one, add it with Change.': 'Nei tuoi attrezzi manca la sbarra, quindi niente trazioni. Se ce l\'hai, aggiungila con Cambia.',
   'Pull-ups start at Intermediate for the back; beginners get them with a resistance band. Change your level or add a band with Change.': 'Le trazioni partono dal livello Intermedio per il dorso; i principianti le fanno con l\'elastico. Cambia livello o aggiungi l\'elastico con Cambia.',
   'Block {n} is paused and waits for you.': 'Il blocco {n} è in pausa e ti aspetta.',
