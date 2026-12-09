@@ -329,7 +329,7 @@ function profileCard() {
   if (!ui.profileOpen) {
     return `
       <div class="profile-line row between">
-        <span><b>${esc(level.name)}</b>${groupLevelsText(p)} · ${esc(kit.length ? kit.join(', ') : t('No equipment'))}</span>
+        <span><b>${t('Level and equipment')}</b> <span class="muted">· ${esc(level.name)} · ${esc(kit.length ? t(kit.length === 1 ? '1 piece of equipment' : '{n} pieces of equipment', { n: kit.length }) : t('No equipment'))}</span></span>
         <button class="btn text" data-action="pf-toggle">${t('Change')}</button>
       </div>
       ${pullsHint()}
@@ -499,7 +499,6 @@ function renderSuggest() {
     ${profileCard()}
     <h2>${t('How long do you have?')}</h2>
     ${chips('sg-min', minutesOptions(SUGGEST_MINUTES), (m) => m === state.settings.suggestMinutes, 'Duration')}
-    <p class="muted small">${t('Built like your trainings: warm-up, an opener (pull + push), a skill section (shoulders, core, handstand), a finisher, then stretching. At 75 min the finisher is split around the handstand.')}</p>
     ${workoutPreview(workout, `
       <button class="btn secondary" data-action="shuffle" data-which="suggest">↻ ${t('Shuffle')}</button>
       <button class="btn primary grow" data-action="gen-start" data-which="suggest">${t('Start workout')}</button>`, 'suggest')}`;
