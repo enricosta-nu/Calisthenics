@@ -614,3 +614,19 @@ nav { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 10px 30px rgba(4, 14,
 /* room for the heartbeat to grow without covering the timer */
 .player { grid-template-columns: 66px 1fr; gap: 10px; }
 .tl-wave { width: 66px; }
+
+/* the line weaves across the screen, over the cards, with a soft shadow (thread / sweep) */
+.player { grid-template-columns: 46px 1fr; gap: 12px; }
+.tl-wave { width: 390px; }
+.wave-thread, .wave-sweep, .wave-tide { z-index: 3; }
+.wave-thread .tl-seg, .wave-sweep .tl-seg { z-index: 4; }
+.wave-thread .tl-wave .wave-line, .wave-sweep .tl-wave .wave-line { filter: drop-shadow(0 2px 3px rgba(4, 14, 34, .45)); }
+.wave-thread .tl-wave .wave-line.done, .wave-sweep .tl-wave .wave-line.done,
+.wave-sweep .tl-wave .wave-current.done { filter: drop-shadow(0 2px 4px rgba(4, 14, 34, .55)) drop-shadow(0 0 4px rgba(159, 211, 255, .7)); }
+.wave-sweep .tl-wave .wave-current { filter: drop-shadow(0 2px 3px rgba(4, 14, 34, .45)); }
+.wave-thread .tl-marker, .wave-sweep .tl-marker { z-index: 5; }
+
+.wave-tide .tl-seg { z-index: 4; }
+.wave-tide .tl-marker { z-index: 5; }
+.wave-tide .tl-wave .wave-line { stroke-width: 2.2; filter: drop-shadow(0 3px 4px rgba(4, 14, 34, .45)); }
+.wave-tide .tl-wave .wave-line.done { stroke-width: 2.8; filter: drop-shadow(0 3px 5px rgba(4, 14, 34, .55)) drop-shadow(0 0 5px rgba(159, 211, 255, .8)); }

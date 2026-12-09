@@ -673,7 +673,7 @@ function timelineBar(a) {
 //   zoom: the current block takes more of the height
 //   pop:  the timeline stays to scale; only the current block's curve grows and comes forward
 const waveMode = () => new URLSearchParams(location.search).get('wave') ?? 'pop';
-const WAVE_W = 66;
+const WAVE_W = 390; // the line may cross the whole screen, over the cards
 
 // Time → y. In zoom mode the current block takes about 40% of the height.
 function timeScale(tl, current, zoom) {
@@ -704,11 +704,22 @@ function waveGeometry(a, tl) {
   const scale = timeScale(tl, a.block, mode === 'zoom');
   const cur = tl.segments[a.block];
   const inCur = (tt) => tt >= cur.start && tt < cur.start + cur.secs;
-  const amp = (tt) => (mode === 'zoom' ? 52 : inCur(tt) ? 56 : 24);
+  const AMPS = { zoom: [52, 52], pop: [56, 24], thread: [150, 150], sweep: [290, 30], tide: [230, 230] };
+  const [ampCur, ampOther] = AMPS[mode] ?? AMPS.pop;
+  const amp = (tt) => (inCur(tt) ? ampCur : ampOther);
   const x = (v, tt) => 5 + v * amp(tt);
+  let runs = profile.runs;
+  if (mode === 'tide') {
+    // One gentle wave per block: its average intensity, a low point in each rest between blocks.
+    runs = tl.segments.map((seg) => {
+      const inside = profile.runs.filter((r) => r.start >= seg.start && r.start < seg.start + seg.secs);
+      const avg = inside.reduce((n, r) => n + r.v * r.secs, 0) / (inside.reduce((n, r) => n + r.secs, 0) || 1);
+      return { start: seg.start + seg.secs * 0.35, secs: seg.secs * 0.3, v: Math.max(REST_LEVEL, avg * 1.25) };
+    });
+  }
   const pts = [[x(REST_LEVEL, 0), 0, 0]];
-  for (const r of profile.runs) {
-    const ramp = Math.min(8, r.secs * 0.3); // soft changes of intensity
+  for (const r of runs) {
+    const ramp = mode === 'tide' ? r.secs * 0.5 : Math.min(8, r.secs * 0.3); // soft changes of intensity
     const mid = r.start + r.secs / 2;
     pts.push([x(r.v, mid), scale.at(r.start + ramp), r.start + ramp], [x(r.v, mid), scale.at(r.start + r.secs - ramp), r.start + r.secs - ramp]);
   }
@@ -725,10 +736,21 @@ function waveGeometry(a, tl) {
     scale,
     total: scale.total,
     line: path(pts),
-    current: mode === 'pop' && curPts.length > 1 ? path(curPts) : '',
+    current: (mode === 'pop' || mode === 'sweep') && curPts.length > 1 ? path(curPts) : '',
     doneY: scale.at(pos),
-    marker: `top:${(scale.at(pos) / scale.total) * 100}%;left:${x(intensityAt(profile, pos), pos)}px`,
+    marker: `top:${(scale.at(pos) / scale.total) * 100}%;left:${xOnLine(pts, pos)}px`,
   };
+}
+
+// Where the line is at time `tt`: between the two nearest points (close enough to the curve).
+function xOnLine(pts, tt) {
+  const i = pts.findIndex(([, , pt]) => pt >= tt);
+  if (i <= 0) return pts[Math.max(0, i)][0];
+  const [x0, , t0] = pts[i - 1];
+  const [x1, , t1] = pts[i];
+  const k = t1 > t0 ? (tt - t0) / (t1 - t0) : 0;
+  const ease = k * k * (3 - 2 * k); // follows the S-curves between points
+  return x0 + (x1 - x0) * ease;
 }
 
 function waveSvg(g) {
