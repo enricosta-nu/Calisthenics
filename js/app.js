@@ -761,7 +761,12 @@ function xOnLine(pts, tt) {
 function waveSvg(g) {
   return `
     <svg class="tl-wave" viewBox="0 0 ${WAVE_W} ${g.total}" preserveAspectRatio="none" aria-hidden="true">
-      <defs><clipPath id="wave-done"><rect data-tick="wave-done" x="0" y="0" width="${WAVE_W}" height="${g.doneY}"/></clipPath></defs>
+      <defs>
+        <linearGradient id="wave-done-fill" gradientUnits="userSpaceOnUse" x1="0" x2="125" y1="0" y2="0">
+          <stop offset="0" stop-color="var(--wave-fill)" stop-opacity=".10"/><stop offset="1" stop-color="var(--wave-fill)" stop-opacity=".42"/>
+        </linearGradient>
+        <clipPath id="wave-done"><rect data-tick="wave-done" x="0" y="0" width="${WAVE_W}" height="${g.doneY}"/></clipPath></defs>
+      <path class="wave-fill-done" d="${g.line}L2 ${g.total}L2 0Z" clip-path="url(#wave-done)"/>
       <path class="wave-line" d="${g.line}"/>
       ${g.current ? `<path class="wave-current" d="${g.current}"/>` : ''}
       <path class="wave-line done" d="${g.line}" clip-path="url(#wave-done)"/>
