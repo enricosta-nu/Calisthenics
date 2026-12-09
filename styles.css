@@ -621,3 +621,18 @@ nav { box-shadow: inset 0 1px 0 var(--glass-highlight); }
 .preview-card { border: 1px dashed var(--accent) !important; }
 .chip, .pill, .btn.secondary, .btn.ghost, .stepper button { box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bottom); }
 nav { box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bottom), var(--slab-shadow); }
+
+/* ---------- light look, closer in intensity: an even ice background, cards a touch darker ----------
+   The inverse of the dark look: the slab is a faint blue-grey veil, so its white rim shows. */
+:root[data-look="light"] {
+  --body-bg: linear-gradient(180deg, #eef5fb 0%, #e4eef7 45%, #d6e6f3 85%, #cddfee 100%);
+  --solid: #eaf2f9;
+  --glass-top: rgba(40, 95, 150, .075); --glass-bottom: rgba(40, 95, 150, .035);
+  --edge-top: rgba(255, 255, 255, .95); --edge-mid: rgba(255, 255, 255, .25); --edge-bottom: rgba(255, 255, 255, .6);
+  --glint-top: rgba(255, 255, 255, .65); --glint-bottom: rgba(255, 255, 255, .28);
+  --slab-shadow: 0 10px 24px rgba(40, 95, 150, .08);
+  --pill-bg: rgba(40, 95, 150, .06); --pill-edge: rgba(255, 255, 255, .7);
+  --fig-box: rgba(40, 95, 150, .06);
+  --nav-bg: rgba(232, 241, 249, .88);
+  --seg-current: rgba(40, 95, 150, .07);
+}
