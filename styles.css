@@ -1,35 +1,26 @@
+/* Look: "Marea". Night-blue gradient, glass cards with a whisper of a border, big bold numbers,
+   light blue for what's active, a red dot for "now". One look whatever the phone's light / dark
+   setting. */
 :root {
-  --bg: #f6f6f4;
-  --surface: #ffffff;
-  --surface-2: #eeeeea;
-  --text: #16181d;
-  --muted: #6b6f78;
-  --border: #e2e2dd;
-  --accent: #e8612c;
-  --accent-text: #ffffff;
-  --good: #1f9d55;
-  --warn: #c98a00;
-  --bad: #d64545;
-  --radius: 16px;
-  --muscle: #e23b3b;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1115;
-    --surface: #181b21;
-    --surface-2: #232730;
-    --text: #f4f5f7;
-    --muted: #979ca8;
-    --border: #2a2e37;
-    --accent: #ff7a45;
-    --accent-text: #16181d;
-    --good: #3ecf7a;
-    --warn: #f0b43c;
-    --bad: #ff6b6b;
-    --muscle: #ff5c5c;
-  }
+  --bg: #1c3a63;
+  --surface: rgba(255, 255, 255, .07);
+  --surface-2: rgba(255, 255, 255, .11);
+  --solid: #1f416d; /* sheets, bars and anything that must not show what's behind */
+  --text: #ffffff;
+  --muted: rgba(226, 236, 250, .62);
+  --border: rgba(255, 255, 255, .12);
+  --glass-edge: rgba(255, 255, 255, .10);
+  --accent: #5db4ff;
+  --accent-soft: rgba(93, 180, 255, .28);
+  --accent-ink: #9fd3ff;
+  --accent-text: #062544;
+  --good: #7fe0c4;
+  --warn: #ffd166;
+  --bad: #ff6b6b;
+  --now: #ff4d4d;
+  --radius: 20px;
+  --muscle: #ff5a5a;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -38,7 +29,8 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: linear-gradient(180deg, #0f2140 0%, #1d4272 45%, #2f6fa8 82%, #3f86bf 100%) fixed var(--bg);
+  min-height: 100vh;
   color: var(--text);
   font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -245,8 +237,8 @@ button:focus-visible, .btn:focus-within { outline: 2px solid var(--accent); outl
 .preview { margin-top: 10px; }
 .preview > summary { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; cursor: pointer; }
 .preview > summary::-webkit-details-marker { display: none; }
-.preview > summary::after { content: "Show exercises ▾"; font-size: .8rem; color: var(--accent); font-weight: 600; align-self: center; margin-left: 4px; }
-.preview[open] > summary::after { content: "Hide ▴"; }
+.preview > summary::after { content: attr(data-more) " ▾"; font-size: .8rem; color: var(--accent); font-weight: 600; align-self: center; margin-left: 4px; }
+.preview[open] > summary::after { content: attr(data-less) " ▴"; }
 .block-preview { margin-top: 12px; }
 .items { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 2px; }
 .items li { border-radius: 10px; }
@@ -288,17 +280,6 @@ button:focus-visible, .btn:focus-within { outline: 2px solid var(--accent); outl
 .big-clock.paused .clock { opacity: .55; }
 .big-clock:focus-visible { outline: 2px solid var(--accent); }
 .up-next { margin: 4px 0 0; font-weight: 600; text-align: center; }
-/* work / recovery stripes inside each timeline block */
-.tl-seg { position: relative; overflow: hidden; }
-.tl-seg > span:last-child { position: relative; }
-.tl-ph { position: absolute; inset: 0; display: flex; flex-direction: column; pointer-events: none; }
-.tl-ph i { flex-basis: 0; min-height: 1px; }
-.tl-ph i.work { background: color-mix(in srgb, var(--text) 16%, transparent); }
-.tl-ph i.rest { background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--surface) 75%, transparent) 3px 6px); }
-.tl-legend { display: flex; gap: 14px; justify-content: flex-start; font-size: .75rem; color: var(--muted); margin: 0 0 8px; }
-.tl-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; background: color-mix(in srgb, var(--text) 16%, var(--surface-2)); }
-.tl-legend i.rest { background: repeating-linear-gradient(135deg, var(--surface-2) 0 3px, var(--surface) 3px 6px); outline: 1px solid var(--border); }
-
 /* exercise pictograms */
 .fig { display: block; width: 100%; height: auto; overflow: visible; }
 .fig .body, .fig .far { fill: none; stroke: var(--text); stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -405,9 +386,7 @@ nav button {
   border: 0; background: none; color: var(--muted); font: inherit; font-size: .7rem; font-weight: 600; white-space: nowrap;
   padding: 8px 0 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
 }
-nav button span:not(.lbl) { font-size: 1.3rem; filter: grayscale(1); opacity: .7; }
 nav button.active { color: var(--accent); }
-nav button.active span:not(.lbl) { filter: none; opacity: 1; }
 nav button .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 /* overlay sheets */
@@ -442,12 +421,216 @@ nav button .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis
   * { animation: none !important; transition: none !important; }
 }
 
-/* rest between blocks in the timeline */
-.tl-gap { flex-basis: 0; min-height: 5px; border-radius: 4px; background: repeating-linear-gradient(135deg, var(--surface-2) 0 3px, transparent 3px 6px); outline: 1px dashed var(--border); outline-offset: -1px; }
-
 /* looking at another block while the current one waits */
 .tl-seg.previewing { outline: 2px dashed var(--accent); outline-offset: 1px; }
 .preview-card { border: 1px dashed var(--accent); }
 
 /* a short note under the profile, e.g. no bar so no pull-ups */
 .hint-line { font-size: .85rem; color: var(--warn); margin: 4px 0 8px; }
+
+/* ---------- fonts (bundled, work offline): Manrope for text, Barlow for big numbers ---------- */
+@font-face { font-family: 'Manrope'; font-style: normal; font-weight: 400 800; font-display: swap; src: url(fonts/manrope-variable.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/barlow-600.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/barlow-700.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 800; font-display: swap; src: url(fonts/barlow-800.woff2) format('woff2'); }
+body, button, input, select, textarea { font-family: 'Manrope', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+/* the numbers: timer, recovery, tiles, amounts, steppers, ratings */
+.big-clock .clock, .tile b, .amt, .stepper output, .rate-buttons b, .sets .set, .bars b {
+  font-family: 'Barlow', 'Manrope', system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0;
+}
+.big-clock .clock { font-weight: 800; }
+
+/* ---------- looks: dark ("Marea", indoor) is the base; light ("Ice", outdoor) overrides ---------- */
+:root {
+  --body-bg: linear-gradient(180deg, #0f2140 0%, #1d4272 45%, #2f6fa8 82%, #3f86bf 100%);
+  --glass-top: rgba(255, 255, 255, .12); --glass-bottom: rgba(255, 255, 255, .05);
+  --glass-edge: rgba(255, 255, 255, .13); --glass-highlight: rgba(255, 255, 255, .22);
+  --glass-shadow: 0 10px 26px rgba(4, 14, 34, .28);
+  --pill-bg: rgba(255, 255, 255, .09); --pill-edge: rgba(255, 255, 255, .10); --pill-text: #ffffff;
+  --pill-on-bg: rgba(93, 180, 255, .28); --pill-on-text: #9fd3ff; --pill-on-edge: rgba(140, 200, 255, .45); --pill-on-glow: 0 0 18px rgba(93, 180, 255, .25);
+  --primary-bg: #5db4ff; --primary-text: #062544; --link: #8fcbff;
+  --clock: #ffffff; --work-label: #9fd3ff;
+  --fig-ink: #ffffff; --fig-far: #cfe3ff; --fig-prop: #9fc2e8; --fig-faint: rgba(255, 255, 255, .22); --fig-box: rgba(0, 20, 50, .25);
+  --nav-bg: rgba(40, 75, 120, .72); --nav-text: rgba(226, 236, 250, .8); --nav-active-bg: rgba(10, 30, 60, .45); --nav-active-text: #8fcbff;
+  --wave-line: rgba(170, 205, 245, .4); --wave-done: #ffffff; --wave-fill: #8fcbff; --wave-fill-opacity: .2;
+  --proj: rgba(255, 255, 255, .55); --seg-text: rgba(226, 236, 250, .5); --seg-current: rgba(255, 255, 255, .07);
+}
+:root[data-look="light"] {
+  --bg: #eaf3fa; --surface: rgba(255, 255, 255, .62); --surface-2: rgba(255, 255, 255, .85); --solid: #f4f9fd;
+  --text: #0e2742; --muted: rgba(14, 39, 66, .6); --border: rgba(14, 39, 66, .10);
+  --accent: #1f6fd1; --accent-soft: rgba(31, 111, 209, .14); --accent-ink: #1559ad; --accent-text: #ffffff;
+  --good: #0b8f78; --warn: #a86a00; --bad: #d23c3c; --muscle: #e23b3b;
+  --body-bg: linear-gradient(180deg, #ffffff 0%, #f1f7fc 40%, #d9ebf7 80%, #c6e0f2 100%);
+  --glass-top: rgba(255, 255, 255, .92); --glass-bottom: rgba(255, 255, 255, .62);
+  --glass-edge: rgba(255, 255, 255, .9); --glass-highlight: #ffffff;
+  --glass-shadow: 0 10px 26px rgba(30, 80, 130, .14), 0 1px 2px rgba(30, 80, 130, .10);
+  --pill-bg: rgba(255, 255, 255, .8); --pill-edge: rgba(14, 39, 66, .08); --pill-text: #0e2742;
+  --pill-on-bg: #1f6fd1; --pill-on-text: #ffffff; --pill-on-edge: #1f6fd1; --pill-on-glow: 0 4px 14px rgba(31, 111, 209, .3);
+  --primary-bg: #1f6fd1; --primary-text: #ffffff; --link: #1559ad;
+  --clock: #0e2742; --work-label: #1f6fd1;
+  --fig-ink: #0e2742; --fig-far: #5a7896; --fig-prop: #6f8aa6; --fig-faint: rgba(14, 39, 66, .2); --fig-box: #eef5fb;
+  --nav-bg: rgba(255, 255, 255, .82); --nav-text: rgba(14, 39, 66, .6); --nav-active-bg: rgba(31, 111, 209, .12); --nav-active-text: #1f6fd1;
+  --wave-line: rgba(14, 39, 66, .22); --wave-done: #0e2742; --wave-fill: #1f6fd1; --wave-fill-opacity: .14;
+  --proj: rgba(14, 39, 66, .4); --seg-text: rgba(14, 39, 66, .45); --seg-current: rgba(255, 255, 255, .7);
+  color-scheme: light;
+}
+body { background: var(--body-bg) fixed var(--bg); color: var(--text); }
+h1, h2, h3 { color: var(--text); }
+.eyebrow { color: var(--muted) !important; letter-spacing: .06em; }
+
+/* glass cards: a light edge on top, a soft inner fade, a shadow underneath; no heavy frames */
+.card, .profile-line, .howto-card, .timings, .tile, .preview-card {
+  background: linear-gradient(180deg, var(--glass-top) 0%, var(--glass-bottom) 100%) !important;
+  border: 1px solid var(--glass-edge) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow) !important;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.card { border-radius: 22px; }
+.timings { box-shadow: inset 0 1px 0 var(--glass-highlight) !important; }
+.phase-work, .phase-rest { box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow) !important; }
+.preview-card { border-style: dashed !important; border-color: var(--accent) !important; }
+
+/* pills and buttons */
+.chip, .pill, .btn.secondary, .btn.ghost, .stepper button {
+  background: var(--pill-bg) !important; color: var(--pill-text) !important; border: 1px solid var(--pill-edge) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+.chip.on { background: var(--pill-on-bg) !important; color: var(--pill-on-text) !important; border-color: var(--pill-on-edge) !important; box-shadow: var(--pill-on-glow); }
+.btn.primary { background: var(--primary-bg); color: var(--primary-text); }
+.btn.text, .more { color: var(--link) !important; }
+.btn.text.danger { color: var(--bad) !important; }
+.banner { background: var(--pill-on-bg); color: var(--pill-on-text); }
+:root[data-look="light"] .banner { color: #fff; }
+.name-field input { background: var(--pill-bg); color: var(--text); border: 1px solid var(--pill-edge); }
+.sticky-actions { background: var(--solid) !important; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--border); }
+.hint-line { color: var(--warn); }
+
+/* the timer: a big bold number on the glass, no box */
+.big-clock { background: transparent !important; }
+.big-clock .clock { font-size: 5.6rem; letter-spacing: -.01em; color: var(--clock); }
+.phase-work .phase-label { color: var(--work-label); }
+.phase-rest .phase-label { color: var(--good); }
+.bar { background: var(--border); }
+.bar span { background: linear-gradient(90deg, var(--accent), var(--link)); }
+.phase-rest .bar span { background: var(--good); }
+
+/* exercise figures */
+.fig .body { stroke: var(--fig-ink); }
+.fig .far { stroke: var(--fig-far); opacity: .45; }
+.fig .head { fill: var(--fig-ink); }
+.fig .floor { stroke: var(--fig-faint); }
+.fig .prop { stroke: var(--fig-prop); }
+.fig .prop-thin { stroke: var(--fig-faint); }
+.fig .prop-box { fill: var(--fig-faint); stroke: var(--fig-faint); }
+.fig .prop-wall { stroke: var(--fig-faint); }
+.howto-card .fig-box, .info-sheet .fig-box { background: var(--fig-box) !important; }
+
+/* sheets */
+.sheet { background: var(--solid) !important; color: var(--text); border-top: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 -12px 30px rgba(4, 14, 34, .3); }
+#overlay { background: rgba(6, 18, 38, .5); }
+
+/* floating tab bar with line icons */
+nav { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); width: auto; border-radius: 28px; padding: 6px;
+  background: var(--nav-bg) !important; border: 1px solid var(--glass-edge) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 10px 30px rgba(4, 14, 34, .3);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+nav button { border-radius: 22px; color: var(--nav-text) !important; }
+nav button.active { background: var(--nav-active-bg); color: var(--nav-active-text) !important; }
+nav button svg { width: 24px; height: 24px; }
+
+/* ---------- timeline: blocks as numbers on a thin coloured edge, and the workout's wave ---------- */
+.player { grid-template-columns: 46px 1fr; gap: 12px; }
+.timeline { z-index: 3; }
+.stage { position: relative; z-index: 2; }
+.tl-track { gap: 0; }
+.tl-seg, .tl-seg.part-opener, .tl-seg.part-skill, .tl-seg.part-finisher, .tl-seg.part-none { background: transparent !important; }
+.tl-seg { position: relative; z-index: 4; border-radius: 10px; border: 0; border-top: 1px solid var(--border); outline: 0;
+  justify-content: flex-start; padding: 3px 0 0 6px; font-size: .62rem; color: var(--seg-text); }
+.tl-seg::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; background: var(--border); }
+.tl-seg.part-opener::before { background: #5db4ff; }
+.tl-seg.part-skill::before { background: #5fd3b3; }
+.tl-seg.part-finisher::before { background: #ffc94d; }
+.tl-seg.current, .tl-seg.current[class] { background: var(--seg-current) !important; color: var(--text); }
+.tl-seg.previewing { outline: 1px dashed var(--accent); }
+.tl-seg.done { opacity: 1; }
+.tl-gap { flex-basis: 0; min-height: 3px; background: transparent !important; outline: 0 !important; }
+.tl-wave { position: absolute; left: 0; top: 0; width: 390px; height: 100%; pointer-events: none; z-index: 3; overflow: visible; }
+.tl-wave .wave-line { fill: none; stroke: var(--wave-line); stroke-width: 2.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.tl-wave .wave-line.done { stroke: var(--wave-done); stroke-width: 2.8; }
+.tl-wave .wave-fill-done { fill: var(--wave-fill); fill-opacity: var(--wave-fill-opacity); stroke: none; }
+.tl-marker { position: absolute; left: 0; right: auto; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; z-index: 5;
+  background: var(--now); box-shadow: 0 0 0 3px #fff, 0 0 12px rgba(255, 77, 77, .6); pointer-events: none;
+  transition: top .25s linear, left .25s linear; }
+.tl-marker-bar { width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; z-index: 6; box-shadow: 0 0 0 2px #fff, 0 0 8px rgba(255, 77, 77, .5); }
+.tl-proj { position: absolute; height: 0; border-top: 1.5px dotted var(--proj); z-index: 4; pointer-events: none; transition: top .25s linear, width .25s linear; }
+.stage-head .look-toggle { margin-right: 6px; }
+.stage-head h1 { font-size: 1.3rem; }
+.stage-head .look-toggle { width: 38px; height: 38px; padding: 0; border-radius: 50%; font-size: 1rem; display: inline-flex; align-items: center; justify-content: center; }
+
+/* ---------- windows that belong to the background, not widgets sitting on it ----------
+   The card is the background itself, a touch lighter: no shadow, a barely-there edge, and the
+   gradient carries on through it. */
+:root {
+  --glass-top: rgba(255, 255, 255, .075); --glass-bottom: rgba(255, 255, 255, .035);
+  --glass-edge: rgba(255, 255, 255, .07); --glass-highlight: rgba(255, 255, 255, .06);
+  --glass-shadow: 0 0 0 transparent;
+  --pill-bg: rgba(255, 255, 255, .07); --pill-edge: rgba(255, 255, 255, .06);
+}
+:root[data-look="light"] {
+  --glass-top: rgba(255, 255, 255, .5); --glass-bottom: rgba(255, 255, 255, .26);
+  --glass-edge: rgba(255, 255, 255, .55); --glass-highlight: rgba(255, 255, 255, .5);
+  --glass-shadow: 0 0 0 transparent;
+  --pill-bg: rgba(255, 255, 255, .5); --pill-edge: rgba(255, 255, 255, .6);
+  --fig-box: rgba(255, 255, 255, .45);
+}
+.card, .profile-line, .howto-card, .timings, .tile, .preview-card { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.chip, .pill, .btn.secondary, .btn.ghost, .stepper button { box-shadow: none; }
+nav { box-shadow: inset 0 1px 0 var(--glass-highlight); }
+:root[data-look="light"] .howto-card .fig-box, :root[data-look="light"] .info-sheet .fig-box { background: var(--fig-box) !important; }
+.tl-seg.current, .tl-seg.current[class] { outline: 0 !important; }
+:root { --glass-top: rgba(140, 190, 245, .10); --glass-bottom: rgba(140, 190, 245, .04); }
+
+/* ---------- glass slabs with thickness: transparent, but light catches the edges ----------
+   Like clear panes laid on a lit screen: a bright edge on top, a softer one at the bottom, sides
+   almost gone, an inner glint under each edge and a faint shadow below. */
+:root {
+  --edge-top: rgba(255, 255, 255, .38); --edge-mid: rgba(255, 255, 255, .05); --edge-bottom: rgba(255, 255, 255, .16);
+  --glint-top: rgba(255, 255, 255, .16); --glint-bottom: rgba(255, 255, 255, .06);
+  --slab-shadow: 0 10px 24px rgba(4, 14, 34, .16);
+}
+:root[data-look="light"] {
+  --edge-top: rgba(255, 255, 255, 1); --edge-mid: rgba(255, 255, 255, .35); --edge-bottom: rgba(150, 190, 225, .55);
+  --glint-top: rgba(255, 255, 255, .9); --glint-bottom: rgba(255, 255, 255, .45);
+  --slab-shadow: 0 10px 24px rgba(40, 95, 150, .10);
+}
+.card, .profile-line, .howto-card, .timings, .tile, .preview-card {
+  position: relative; border: 0 !important;
+  background: linear-gradient(180deg, var(--glass-top) 0%, var(--glass-bottom) 100%) !important;
+  box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bottom), var(--slab-shadow) !important;
+}
+/* the edge: a 1px ring, bright on top, softer at the bottom, almost gone on the sides (masked, so
+   the light stays on the rim and doesn't show through the see-through fill) */
+.card::before, .profile-line::before, .howto-card::before, .timings::before, .tile::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(180deg, var(--edge-top) 0%, var(--edge-mid) 30%, var(--edge-mid) 72%, var(--edge-bottom) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.timings { box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bottom) !important; }
+.preview-card { border: 1px dashed var(--accent) !important; }
+.chip, .pill, .btn.secondary, .btn.ghost, .stepper button { box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bottom); }
+nav { box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bottom), var(--slab-shadow); }
+
+/* the running block's full list, folded under the timer */
+.block-list { margin: 12px 0 0; border-top: 1px solid var(--border); padding-top: 8px; }
+.block-list > summary { cursor: pointer; font-weight: 700; color: var(--link); font-size: .9rem; list-style: none; }
+.block-list > summary::-webkit-details-marker { display: none; }
+.block-list > summary::after { content: " ▾"; }
+.block-list[open] > summary::after { content: " ▴"; }
+.items li.current { background: var(--accent-soft); }
+
+/* part colours stay quiet: soft on every block, full only on the one you're in */
+.tl-seg::before { opacity: .38; width: 2px; transition: opacity .3s, width .3s; }
+.tl-seg.current::before { opacity: 1; width: 4px; }
+.tl-seg.previewing::before { opacity: .8; }

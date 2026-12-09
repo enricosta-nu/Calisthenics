@@ -11,7 +11,7 @@ import {
   routineOf, blockRounds, timingFields, adjustTiming, applyOverrides,
   INTENSITY_RANGE, intensityOf, applyIntensity, intensify, FEELINGS, feelingOf, intensityAdvice, rateSession,
   trainingHistory, dayKey, effectiveProfile,
-  workoutTimeline, howToSteps, READY_SECS, isSided, alternatesSides, startRecovery, recoveryLeft, RECOVERY_OPTIONS,
+  workoutTimeline, intensityProfile, REST_LEVEL, howToSteps, READY_SECS, isSided, alternatesSides, startRecovery, recoveryLeft, RECOVERY_OPTIONS,
   INTENSITY, levelFor, GROUP_FEELINGS, trainedGroups, rateGroup, groupAdvice, answerGroupAdvice, BACKUP_EVERY, workoutsSinceBackup,
 } from './logic.js';
 import { figureSvg, animateFigures } from './figures.js';
@@ -24,6 +24,16 @@ let state = load();
 translatable(PARTS, MODULES, FOCUS, LEVELS, EQUIPMENT, INTENSITY, FEELINGS, GROUP_FEELINGS);
 registerData({ EXERCISES, COACHING });
 setLang(state.settings.lang);
+// Look: light (white to ice, for bright light and outdoors), dark (night blue, indoors) or auto
+// (follows the phone's light / dark setting).
+const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+function applyLook() {
+  const look = state.settings.look === 'auto' ? (darkQuery?.matches ? 'dark' : 'light') : state.settings.look;
+  document.documentElement.dataset.look = look;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'dark' ? '#0f2140' : '#f1f7fc');
+}
+applyLook();
+darkQuery?.addEventListener?.('change', applyLook);
 const ui = {
   tab: 'suggest',
   returnTab: 'suggest', // where to go back to when a workout ends
@@ -563,7 +573,7 @@ function routineCards(list, { upNext = false, deletable = false } = {}) {
         </div>
         ${intensityControl(base.id)}
         <details class="preview">
-          <summary>${rt.blocks.map((b) => `<span class="tag">${esc(blockName(b))}</span>`).join('')}</summary>
+          <summary data-more="${t('Show exercises')}" data-less="${t('Hide')}">${rt.blocks.map((b) => `<span class="tag">${esc(blockName(b))}</span>`).join('')}</summary>
           ${workoutBlocks(rt)}
           ${deletable ? `<button class="btn text danger" data-action="custom-delete" data-id="${esc(rt.id)}">${t('Delete this workout')}</button>` : ''}
         </details>
@@ -615,9 +625,11 @@ function renderRoutine() {
             <p class="eyebrow">${name ? t("Let's go, {name}", { name: esc(name) }) : t('Workout')} · <span data-tick="rt-elapsed">${formatDuration(Date.now() - a.startedAt)}</span></p>
             <h1>${esc(routineTitle(a.name))}</h1>
           </div>
-          <button class="btn ghost" data-action="rt-finish">${t('Finish')}</button>
+          <div class="row">
+            <button class="btn ghost look-toggle" data-action="look-toggle" aria-label="${t('Light or dark')}">${document.documentElement.dataset.look === 'dark' ? '☀︎' : '☾'}</button>
+            <button class="btn ghost" data-action="rt-finish">${t('Finish')}</button>
+          </div>
         </header>
-        <p class="tl-legend" aria-hidden="true"><span><i></i>${t('Work')}</span><span><i class="rest"></i>${t('Recovery')}</span></p>
         ${ui.preview != null && ui.preview !== a.block ? renderPreview(a, ui.preview)
           : phases ? renderTimer(a, block, phases) : renderCircuit(a, block)}
         <div class="row between" ${ui.preview != null && ui.preview !== a.block ? 'hidden' : ''}>
@@ -626,6 +638,26 @@ function renderRoutine() {
         </div>
       </div>
     </div>`;
+}
+
+// The whole block while it runs, folded under the timer: what's in it, the exercise now (or next,
+// during a rest) highlighted. Opening it changes nothing in the workout.
+function blockListFolded(block, current) {
+  return `
+    <details class="block-list" ${ui.blockListOpen ? 'open' : ''}>
+      <summary data-action="block-list-toggle">${t('Exercises in this block')}</summary>
+      ${itemList(block, current)}
+    </details>`;
+}
+
+// Whether the current block is in the middle of work: then looking elsewhere pauses it. In rests,
+// get-ready and the recovery between blocks, the clock keeps running.
+function working(a) {
+  if (recoveryLeft(a) != null || a.pausedAt != null) return false;
+  const phases = blockPhases(routineOf(a).blocks[a.block]);
+  const elapsed = routineElapsed(a);
+  if (!phases || elapsed == null) return false;
+  return phaseAt(phases, elapsed).phase?.kind === 'work';
 }
 
 // A look at another block while the current one waits, paused.
@@ -638,7 +670,9 @@ function renderPreview(a, i) {
       <h2>${esc(blockName(block))} <span class="muted small">${esc(blockTitle(block))}</span></h2>
       ${block.note ? `<p class="muted">${esc(t(block.note))}</p>` : ''}
       ${itemList(block)}
-      <p class="muted small">${t('Block {n} is paused and waits for you.', { n: a.block + 1 })}</p>
+      <p class="muted small">${a.pausedAt != null || a.recovery?.pausedAt != null || !a.blockStartedAt && !a.recovery
+        ? t('Block {n} is paused and waits for you.', { n: a.block + 1 })
+        : t('Block {n} keeps going: you will hear the cues, and the timer comes back when the next exercise starts.', { n: a.block + 1 })}</p>
       <button class="btn primary full" data-action="rt-preview-close">← ${t('Back to block {n}', { n: a.block + 1 })}</button>
       <button class="btn text full" data-action="rt-jump" data-i="${i}">${t('Start this block')}</button>
     </article>
@@ -650,6 +684,7 @@ function renderPreview(a, i) {
 function timelineBar(a) {
   const tl = workoutTimeline(a);
   const blocks = routineOf(a).blocks;
+  const g = waveGeometry(a, tl);
   return `
     <aside class="timeline" aria-label="${t('Workout timeline')}">
       <div class="tl-track">
@@ -657,17 +692,77 @@ function timelineBar(a) {
           <button class="tl-seg part-${partOf(blocks[seg.index]) ?? 'none'} ${seg.index === a.block ? 'current' : ''} ${seg.index === ui.preview && seg.index !== a.block ? 'previewing' : ''} ${seg.status === 'done' ? 'done' : ''}"
             style="flex-grow:${seg.secs}" data-action="rt-goto" data-i="${seg.index}"
             aria-label="${t('Block {n}', { n: seg.index + 1 })}: ${esc(blockName(blocks[seg.index]))}${seg.status === 'done' ? `, ${t('done')}` : ''}">
-            ${phaseStripes(blocks[seg.index])}
             <span>${seg.status === 'done' ? '✓' : seg.index + 1}</span>
           </button>${gapAfter(tl, seg.index)}`).join('')}
-        <span class="tl-marker" data-tick="tl-marker" style="top:${(tl.position / tl.total) * 100}%"></span>
+        ${waveSvg(g)}
+        <span class="tl-proj" data-tick="tl-proj" style="${g.proj}"></span>
+        <span class="tl-marker tl-marker-bar" data-tick="tl-marker-bar" style="${g.bar}"></span>
+        <span class="tl-marker" data-tick="tl-marker" style="${g.marker}"></span>
       </div>
     </aside>`;
 }
 
-// The rest between two blocks, as a hatched gap in the timeline.
+// The workout's wave: one gentle curve per block, further right the harder the block (its average
+// intensity, see intensityProfile), back to the left in the rests between blocks. It crosses the
+// screen, over the cards. What's done is bright and filled; a red dot marks now, mirrored on the
+// blocks' coloured edge and linked to it by a dotted line.
+const WAVE_W = 390;
+const WAVE_AMP = 118; // up to the cards' left edge, clear of the timer digits
+const waveX = (v) => 5 + v * WAVE_AMP;
+
+function waveGeometry(a, tl) {
+  const profile = intensityProfile(a);
+  const pts = [[waveX(REST_LEVEL), 0]];
+  for (const seg of tl.segments) {
+    const inside = profile.runs.filter((r) => r.start >= seg.start && r.start < seg.start + seg.secs);
+    const avg = inside.reduce((n, r) => n + r.v * r.secs, 0) / (inside.reduce((n, r) => n + r.secs, 0) || 1);
+    const x = waveX(Math.min(1, Math.max(REST_LEVEL, avg * 1.25)));
+    pts.push([x, seg.start + seg.secs * 0.5]);
+  }
+  pts.push([waveX(REST_LEVEL), tl.total]);
+  // S-curves between the points (vertical tangents), so the wave is soft.
+  const line = pts.map(([x, y], i) => {
+    if (!i) return `M${x.toFixed(1)} ${y.toFixed(1)}`;
+    const [px, py] = pts[i - 1];
+    const my = ((py + y) / 2).toFixed(1);
+    return `C${px.toFixed(1)} ${my} ${x.toFixed(1)} ${my} ${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join('');
+  const pos = tl.position;
+  const top = `${(pos / tl.total) * 100}%`;
+  const x = xOnLine(pts, pos);
+  return {
+    total: tl.total,
+    line,
+    doneY: pos,
+    marker: `top:${top};left:${x}px`,
+    bar: `top:${top};left:1.5px`,
+    proj: `top:${top};left:2px;width:${Math.max(0, x - 2)}px`,
+  };
+}
+
+// Where the wave is at time `tt`, between its two nearest points (following the S-curve).
+function xOnLine(pts, tt) {
+  const i = pts.findIndex(([, y]) => y >= tt);
+  if (i <= 0) return pts[Math.max(0, i)][0];
+  const [x0, t0] = pts[i - 1];
+  const [x1, t1] = pts[i];
+  const k = t1 > t0 ? (tt - t0) / (t1 - t0) : 0;
+  return x0 + (x1 - x0) * k * k * (3 - 2 * k);
+}
+
+function waveSvg(g) {
+  return `
+    <svg class="tl-wave" viewBox="0 0 ${WAVE_W} ${g.total}" preserveAspectRatio="none" aria-hidden="true">
+      <defs><clipPath id="wave-done"><rect data-tick="wave-done" x="0" y="0" width="${WAVE_W}" height="${g.doneY}"/></clipPath></defs>
+      <path class="wave-fill-done" d="${g.line}L2 ${g.total}L2 0Z" clip-path="url(#wave-done)"/>
+      <path class="wave-line" d="${g.line}"/>
+      <path class="wave-line done" d="${g.line}" clip-path="url(#wave-done)"/>
+    </svg>`;
+}
+
+// The rest between two blocks: an empty stretch of the timeline (the wave comes back left there).
 function gapAfter(tl, i) {
-  const gap = tl.gaps.find((g) => g.after === i);
+  const gap = tl.gaps.find((x) => x.after === i);
   return gap ? `<span class="tl-gap" style="flex-grow:${gap.secs}" title="${t('Recovery')} ${gap.secs}s"></span>` : '';
 }
 
@@ -695,19 +790,6 @@ function recoveryPanel(a) {
       ${block.kind === 'amrap' ? roundsCounter(a) : ''}
     </article>
     ${howToCard(next.items[0], t('Next up'))}`;
-}
-
-// Work and recovery inside a block, as stripes: lighter = recovery. Merges neighbours of the same kind.
-function phaseStripes(block) {
-  const phases = blockPhases(block)?.filter((p) => p.kind !== 'ready');
-  if (!phases?.some((p) => p.kind === 'rest')) return '';
-  const runs = [];
-  for (const p of phases) {
-    const lastRun = runs[runs.length - 1];
-    if (lastRun?.kind === p.kind) lastRun.secs += p.secs;
-    else runs.push({ kind: p.kind, secs: p.secs });
-  }
-  return `<span class="tl-ph" aria-hidden="true">${runs.map((r) => `<i class="${r.kind}" style="flex-grow:${r.secs}"></i>`).join('')}</span>`;
 }
 
 const mainMuscles = (ex) => tMuscles((ex.main ?? '').split(', ').slice(0, 2).join(', ').trim());
@@ -883,7 +965,7 @@ function renderTimer(a, block, phases) {
         <button class="btn secondary" data-action="rt-skip" aria-label="${t('Skip this phase')}">${t('Skip ›')}</button>
       </div>
       ${block.kind === 'amrap' ? roundsCounter(a) : ''}
-      ${whole ? itemList(block) : ''}
+      ${whole ? itemList(block) : blockListFolded(block, focus)}
     </article>
     ${whole ? '' : howToCard(focus, p.kind === 'work' ? t('Now') : t('Next'))}`;
 }
@@ -1068,6 +1150,11 @@ function renderSettings() {
       </label>
     </article>
     <article class="card">
+      <h3>${t('Look')}</h3>
+      ${chips('set-look', [{ id: 'light', name: t('Light') }, { id: 'dark', name: t('Dark') }, { id: 'auto', name: t('Automatic') }], (id) => id === state.settings.look, 'Look')}
+      <p class="muted small">${t('Light reads best outdoors and in bright light; dark suits indoors. Automatic follows your phone.')}</p>
+    </article>
+    <article class="card">
       <h3>${t('Rest between blocks')}</h3>
       <p class="muted small">${t('A recovery countdown after each block; the next block then starts by itself.')}</p>
       ${chips('set-recovery', RECOVERY_OPTIONS.map((v) => ({ id: v, name: recoveryName(v) })), (v) => v === state.settings.recovery, 'Rest between blocks')}
@@ -1201,8 +1288,11 @@ function tickRoutine(now) {
   if (elEl) elEl.textContent = formatDuration(now - a.startedAt);
   const marker = document.querySelector('[data-tick="tl-marker"]');
   if (marker) {
-    const tl = workoutTimeline(a, now);
-    marker.style.top = `${(tl.position / tl.total) * 100}%`;
+    const g = waveGeometry(a, workoutTimeline(a, now));
+    marker.setAttribute('style', g.marker);
+    document.querySelector('[data-tick="tl-marker-bar"]')?.setAttribute('style', g.bar);
+    document.querySelector('[data-tick="tl-proj"]')?.setAttribute('style', g.proj);
+    document.querySelector('[data-tick="wave-done"]')?.setAttribute('height', g.doneY);
   }
   const left = recoveryLeft(a, now);
   if (left != null) {
@@ -1236,6 +1326,7 @@ function tickRoutine(now) {
       if (!silent) startRecovery(a, now);
       save();
     }
+    if (pos.phase?.kind === 'work' && ui.preview != null) ui.preview = null; // work starts: back to the timer
     if (!silent) {
       if (!pos.phase) play('done');
       else if (pos.phase.kind !== 'ready') play(pos.phase.kind);
@@ -1300,6 +1391,7 @@ function beginRoutine(base, step = 0, key = base.id) {
 // "Start now" keeps the 10-second get-ready to get into position.
 function endRecovery(auto = false) {
   const a = state.activeRoutine;
+  ui.preview = null;
   a.recovery = null;
   a.block = Math.min(a.block + 1, a.results.length - 1);
   resetBlockTimer(a);
@@ -1494,12 +1586,13 @@ const actions = {
     const a = state.activeRoutine;
     const i = Number(d.i);
     if (i === a.block) { ui.preview = null; render(); return; }
-    pauseActive(a);
+    if (working(a)) pauseActive(a); // in a rest the clock keeps running
     ui.preview = i;
     save();
     render();
     window.scrollTo(0, 0);
   },
+  'block-list-toggle': (d, el) => { ui.blockListOpen = !el.closest('details').open; },
   'rt-preview-close': () => { ui.preview = null; render(); window.scrollTo(0, 0); },
   // Really move to another block (from its preview, or "Skip to next block").
   'rt-jump': (d) => {
@@ -1584,6 +1677,14 @@ const actions = {
   vibrate: (d, el) => {
     update(() => (state.settings.vibrate = el.checked));
     if (el.checked && navigator.vibrate) navigator.vibrate(150);
+  },
+  'set-look': (d) => { state.settings.look = d.id; applyLook(); save(); render(); },
+  // Quick switch on the workout screen: light ↔ dark, whatever it was set to.
+  'look-toggle': () => {
+    state.settings.look = document.documentElement.dataset.look === 'dark' ? 'light' : 'dark';
+    applyLook();
+    save();
+    render();
   },
   'set-lang': (d) => {
     state.settings.lang = d.id;

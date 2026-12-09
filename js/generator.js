@@ -500,6 +500,7 @@ export function generateWorkout({
 
 // The part of the skeleton a block belongs to, for labels.
 export function partOf(block) {
+  if (block.part) return block.part;
   if (block.module === 'warmup' || block.module === 'cooldown') return block.module;
   return moduleById[block.module]?.part ?? null;
 }
