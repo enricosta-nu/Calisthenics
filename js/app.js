@@ -662,6 +662,8 @@ function timelineBar(a) {
             <span>${seg.status === 'done' ? '✓' : seg.index + 1}</span>
           </button>${gapAfter(tl, seg.index, g.scale)}`).join('')}
         ${waveSvg(g)}
+        <span class="tl-proj" data-tick="tl-proj" style="${g.proj}"></span>
+        <span class="tl-marker tl-marker-bar" data-tick="tl-marker-bar" style="${g.bar}"></span>
         <span class="tl-marker" data-tick="tl-marker" style="${g.marker}"></span>
       </div>
     </aside>`;
@@ -704,7 +706,7 @@ function waveGeometry(a, tl) {
   const scale = timeScale(tl, a.block, mode === 'zoom');
   const cur = tl.segments[a.block];
   const inCur = (tt) => tt >= cur.start && tt < cur.start + cur.secs;
-  const AMPS = { zoom: [52, 52], pop: [56, 24], thread: [150, 150], sweep: [290, 30], tide: [230, 230] };
+  const AMPS = { zoom: [52, 52], pop: [56, 24], thread: [150, 150], sweep: [290, 30], tide: [118, 118] }; // tide: up to the cards' left edge, clear of the timer digits
   const [ampCur, ampOther] = AMPS[mode] ?? AMPS.pop;
   const amp = (tt) => (inCur(tt) ? ampCur : ampOther);
   const x = (v, tt) => 5 + v * amp(tt);
@@ -739,6 +741,9 @@ function waveGeometry(a, tl) {
     current: (mode === 'pop' || mode === 'sweep') && curPts.length > 1 ? path(curPts) : '',
     doneY: scale.at(pos),
     marker: `top:${(scale.at(pos) / scale.total) * 100}%;left:${xOnLine(pts, pos)}px`,
+    // the same moment on the blocks' coloured edge, straight down, with a dotted link to the curve
+    bar: `top:${(scale.at(pos) / scale.total) * 100}%;left:1.5px`,
+    proj: `top:${(scale.at(pos) / scale.total) * 100}%;left:2px;width:${Math.max(0, xOnLine(pts, pos) - 2)}px`,
   };
 }
 
@@ -1289,6 +1294,8 @@ function tickRoutine(now) {
   if (marker) {
     const g = waveGeometry(a, workoutTimeline(a, now));
     marker.setAttribute('style', g.marker);
+    document.querySelector('[data-tick="tl-marker-bar"]')?.setAttribute('style', g.bar);
+    document.querySelector('[data-tick="tl-proj"]')?.setAttribute('style', g.proj);
     document.querySelector('[data-tick="wave-done"]')?.setAttribute('height', g.doneY);
   }
   const left = recoveryLeft(a, now);
