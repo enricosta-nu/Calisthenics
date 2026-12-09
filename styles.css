@@ -629,3 +629,8 @@ nav { box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bot
 .block-list > summary::after { content: " ▾"; }
 .block-list[open] > summary::after { content: " ▴"; }
 .items li.current { background: var(--accent-soft); }
+
+/* part colours stay quiet: soft on every block, full only on the one you're in */
+.tl-seg::before { opacity: .38; width: 2px; transition: opacity .3s, width .3s; }
+.tl-seg.current::before { opacity: 1; width: 4px; }
+.tl-seg.previewing::before { opacity: .8; }
