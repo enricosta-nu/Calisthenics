@@ -634,3 +634,6 @@ nav { box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bot
 .tl-seg::before { opacity: .38; width: 2px; transition: opacity .3s, width .3s; }
 .tl-seg.current::before { opacity: 1; width: 4px; }
 .tl-seg.previewing::before { opacity: .8; }
+
+/* the stretch still to come, between the blocks' edge and the curve (unused for now) */
+.tl-wave .wave-fill-todo { fill: none; stroke: none; }

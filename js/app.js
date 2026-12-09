@@ -752,8 +752,12 @@ function xOnLine(pts, tt) {
 function waveSvg(g) {
   return `
     <svg class="tl-wave" viewBox="0 0 ${WAVE_W} ${g.total}" preserveAspectRatio="none" aria-hidden="true">
-      <defs><clipPath id="wave-done"><rect data-tick="wave-done" x="0" y="0" width="${WAVE_W}" height="${g.doneY}"/></clipPath></defs>
+      <defs>
+        <clipPath id="wave-done"><rect data-tick="wave-done" x="0" y="0" width="${WAVE_W}" height="${g.doneY}"/></clipPath>
+        <clipPath id="wave-todo"><rect data-tick="wave-todo" x="0" y="${g.doneY}" width="${WAVE_W}" height="${Math.max(0, g.total - g.doneY)}"/></clipPath>
+      </defs>
       <path class="wave-fill-done" d="${g.line}L2 ${g.total}L2 0Z" clip-path="url(#wave-done)"/>
+      <path class="wave-fill-todo" d="${g.line}L2 ${g.total}L2 0Z" clip-path="url(#wave-todo)"/>
       <path class="wave-line" d="${g.line}"/>
       <path class="wave-line done" d="${g.line}" clip-path="url(#wave-done)"/>
     </svg>`;
@@ -1292,6 +1296,8 @@ function tickRoutine(now) {
     document.querySelector('[data-tick="tl-marker-bar"]')?.setAttribute('style', g.bar);
     document.querySelector('[data-tick="tl-proj"]')?.setAttribute('style', g.proj);
     document.querySelector('[data-tick="wave-done"]')?.setAttribute('height', g.doneY);
+    const todo = document.querySelector('[data-tick="wave-todo"]');
+    if (todo) { todo.setAttribute('y', g.doneY); todo.setAttribute('height', Math.max(0, g.total - g.doneY)); }
   }
   const left = recoveryLeft(a, now);
   if (left != null) {
