@@ -11,7 +11,7 @@ import {
   routineOf, blockRounds, timingFields, adjustTiming, applyOverrides,
   INTENSITY_RANGE, intensityOf, applyIntensity, intensify, FEELINGS, feelingOf, intensityAdvice, rateSession,
   trainingHistory, dayKey, effectiveProfile,
-  workoutTimeline, howToSteps, READY_SECS, isSided, alternatesSides, startRecovery, recoveryLeft, RECOVERY_OPTIONS,
+  workoutTimeline, intensityProfile, intensityAt, REST_LEVEL, howToSteps, READY_SECS, isSided, alternatesSides, startRecovery, recoveryLeft, RECOVERY_OPTIONS,
   INTENSITY, levelFor, GROUP_FEELINGS, trainedGroups, rateGroup, groupAdvice, answerGroupAdvice, BACKUP_EVERY, workoutsSinceBackup,
 } from './logic.js';
 import { figureSvg, animateFigures } from './figures.js';
@@ -24,6 +24,8 @@ let state = load();
 translatable(PARTS, MODULES, FOCUS, LEVELS, EQUIPMENT, INTENSITY, FEELINGS, GROUP_FEELINGS);
 registerData({ EXERCISES, COACHING });
 setLang(state.settings.lang);
+// Indoor (night blue) or outdoor (white to ice, for bright sun).
+document.documentElement.dataset.look = new URLSearchParams(location.search).get('look') ?? 'indoor';
 const ui = {
   tab: 'suggest',
   returnTab: 'suggest', // where to go back to when a workout ends
@@ -617,7 +619,6 @@ function renderRoutine() {
           </div>
           <button class="btn ghost" data-action="rt-finish">${t('Finish')}</button>
         </header>
-        <p class="tl-legend" aria-hidden="true"><span><i></i>${t('Work')}</span><span><i class="rest"></i>${t('Recovery')}</span></p>
         ${ui.preview != null && ui.preview !== a.block ? renderPreview(a, ui.preview)
           : phases ? renderTimer(a, block, phases) : renderCircuit(a, block)}
         <div class="row between" ${ui.preview != null && ui.preview !== a.block ? 'hidden' : ''}>
@@ -650,25 +651,101 @@ function renderPreview(a, i) {
 function timelineBar(a) {
   const tl = workoutTimeline(a);
   const blocks = routineOf(a).blocks;
+  const g = waveGeometry(a, tl);
   return `
-    <aside class="timeline" aria-label="${t('Workout timeline')}">
+    <aside class="timeline wave-${waveMode()}" aria-label="${t('Workout timeline')}">
       <div class="tl-track">
         ${tl.segments.map((seg) => `
           <button class="tl-seg part-${partOf(blocks[seg.index]) ?? 'none'} ${seg.index === a.block ? 'current' : ''} ${seg.index === ui.preview && seg.index !== a.block ? 'previewing' : ''} ${seg.status === 'done' ? 'done' : ''}"
-            style="flex-grow:${seg.secs}" data-action="rt-goto" data-i="${seg.index}"
+            style="flex-grow:${g.scale.height(seg.start, seg.secs)}" data-action="rt-goto" data-i="${seg.index}"
             aria-label="${t('Block {n}', { n: seg.index + 1 })}: ${esc(blockName(blocks[seg.index]))}${seg.status === 'done' ? `, ${t('done')}` : ''}">
-            ${phaseStripes(blocks[seg.index])}
             <span>${seg.status === 'done' ? '✓' : seg.index + 1}</span>
-          </button>${gapAfter(tl, seg.index)}`).join('')}
-        <span class="tl-marker" data-tick="tl-marker" style="top:${(tl.position / tl.total) * 100}%"></span>
+          </button>${gapAfter(tl, seg.index, g.scale)}`).join('')}
+        ${waveSvg(g)}
+        <span class="tl-marker" data-tick="tl-marker" style="${g.marker}"></span>
       </div>
     </aside>`;
 }
 
-// The rest between two blocks, as a hatched gap in the timeline.
-function gapAfter(tl, i) {
-  const gap = tl.gaps.find((g) => g.after === i);
-  return gap ? `<span class="tl-gap" style="flex-grow:${gap.secs}" title="${t('Recovery')} ${gap.secs}s"></span>` : '';
+// The "heartbeat" of the workout: a soft line down the timeline that moves right the harder the
+// moment is. It spills out of the strip, behind the (see-through) cards. Done = bright, still to
+// come = dim, a red dot for now.
+//   zoom: the current block takes more of the height
+//   pop:  the timeline stays to scale; only the current block's curve grows and comes forward
+const waveMode = () => new URLSearchParams(location.search).get('wave') ?? 'pop';
+const WAVE_W = 66;
+
+// Time → y. In zoom mode the current block takes about 40% of the height.
+function timeScale(tl, current, zoom) {
+  const parts = [
+    ...tl.segments.map((x) => ({ start: x.start, secs: x.secs, cur: x.index === current })),
+    ...tl.gaps.map((x) => ({ start: x.start, secs: x.secs, cur: false })),
+  ].sort((p, q) => p.start - q.start);
+  let k = 1;
+  const cur = parts.find((p) => p.cur);
+  if (zoom && cur) k = Math.max(1, (0.4 * (tl.total - cur.secs)) / (0.6 * cur.secs));
+  const pieces = [];
+  let y = 0;
+  for (const p of parts) {
+    const kk = p.cur ? k : 1;
+    pieces.push({ t0: p.start, t1: p.start + p.secs, y0: y, k: kk });
+    y += p.secs * kk;
+  }
+  const at = (tt) => {
+    const p = pieces.find((x) => tt < x.t1) ?? pieces[pieces.length - 1];
+    return p.y0 + (Math.min(tt, p.t1) - p.t0) * p.k;
+  };
+  return { at, total: y, height: (start, secs) => at(start + secs) - at(start) };
+}
+
+function waveGeometry(a, tl) {
+  const mode = waveMode();
+  const profile = intensityProfile(a);
+  const scale = timeScale(tl, a.block, mode === 'zoom');
+  const cur = tl.segments[a.block];
+  const inCur = (tt) => tt >= cur.start && tt < cur.start + cur.secs;
+  const amp = (tt) => (mode === 'zoom' ? 52 : inCur(tt) ? 56 : 24);
+  const x = (v, tt) => 5 + v * amp(tt);
+  const pts = [[x(REST_LEVEL, 0), 0, 0]];
+  for (const r of profile.runs) {
+    const ramp = Math.min(8, r.secs * 0.3); // soft changes of intensity
+    const mid = r.start + r.secs / 2;
+    pts.push([x(r.v, mid), scale.at(r.start + ramp), r.start + ramp], [x(r.v, mid), scale.at(r.start + r.secs - ramp), r.start + r.secs - ramp]);
+  }
+  pts.push([x(REST_LEVEL, profile.total), scale.total, profile.total]);
+  const path = (list) => list.map(([px, py], i) => {
+    if (!i) return `M${px.toFixed(1)} ${py.toFixed(1)}`;
+    const [qx, qy] = list[i - 1];
+    const my = ((qy + py) / 2).toFixed(1);
+    return `C${qx.toFixed(1)} ${my} ${px.toFixed(1)} ${my} ${px.toFixed(1)} ${py.toFixed(1)}`;
+  }).join('');
+  const curPts = pts.filter(([, , tt]) => tt >= cur.start - 1 && tt <= cur.start + cur.secs + 1);
+  const pos = tl.position;
+  return {
+    scale,
+    total: scale.total,
+    line: path(pts),
+    current: mode === 'pop' && curPts.length > 1 ? path(curPts) : '',
+    doneY: scale.at(pos),
+    marker: `top:${(scale.at(pos) / scale.total) * 100}%;left:${x(intensityAt(profile, pos), pos)}px`,
+  };
+}
+
+function waveSvg(g) {
+  return `
+    <svg class="tl-wave" viewBox="0 0 ${WAVE_W} ${g.total}" preserveAspectRatio="none" aria-hidden="true">
+      <defs><clipPath id="wave-done"><rect data-tick="wave-done" x="0" y="0" width="${WAVE_W}" height="${g.doneY}"/></clipPath></defs>
+      <path class="wave-line" d="${g.line}"/>
+      ${g.current ? `<path class="wave-current" d="${g.current}"/>` : ''}
+      <path class="wave-line done" d="${g.line}" clip-path="url(#wave-done)"/>
+      ${g.current ? `<path class="wave-current done" d="${g.current}" clip-path="url(#wave-done)"/>` : ''}
+    </svg>`;
+}
+
+// The rest between two blocks: an empty stretch of the timeline (the line rests there).
+function gapAfter(tl, i, scale) {
+  const gap = tl.gaps.find((x) => x.after === i);
+  return gap ? `<span class="tl-gap" style="flex-grow:${scale.height(gap.start, gap.secs)}" title="${t('Recovery')} ${gap.secs}s"></span>` : '';
 }
 
 // The rest after a block: a big clock (tap to stop / restart), what's next, +30s or start now.
@@ -695,19 +772,6 @@ function recoveryPanel(a) {
       ${block.kind === 'amrap' ? roundsCounter(a) : ''}
     </article>
     ${howToCard(next.items[0], t('Next up'))}`;
-}
-
-// Work and recovery inside a block, as stripes: lighter = recovery. Merges neighbours of the same kind.
-function phaseStripes(block) {
-  const phases = blockPhases(block)?.filter((p) => p.kind !== 'ready');
-  if (!phases?.some((p) => p.kind === 'rest')) return '';
-  const runs = [];
-  for (const p of phases) {
-    const lastRun = runs[runs.length - 1];
-    if (lastRun?.kind === p.kind) lastRun.secs += p.secs;
-    else runs.push({ kind: p.kind, secs: p.secs });
-  }
-  return `<span class="tl-ph" aria-hidden="true">${runs.map((r) => `<i class="${r.kind}" style="flex-grow:${r.secs}"></i>`).join('')}</span>`;
 }
 
 const mainMuscles = (ex) => tMuscles((ex.main ?? '').split(', ').slice(0, 2).join(', ').trim());
@@ -1201,8 +1265,9 @@ function tickRoutine(now) {
   if (elEl) elEl.textContent = formatDuration(now - a.startedAt);
   const marker = document.querySelector('[data-tick="tl-marker"]');
   if (marker) {
-    const tl = workoutTimeline(a, now);
-    marker.style.top = `${(tl.position / tl.total) * 100}%`;
+    const g = waveGeometry(a, workoutTimeline(a, now));
+    marker.setAttribute('style', g.marker);
+    document.querySelector('[data-tick="wave-done"]')?.setAttribute('height', g.doneY);
   }
   const left = recoveryLeft(a, now);
   if (left != null) {

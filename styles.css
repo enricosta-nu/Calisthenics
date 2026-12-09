@@ -29,7 +29,7 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  background: linear-gradient(180deg, #1b3157 0%, #23497a 55%, #2c6195 100%) fixed var(--bg);
+  background: linear-gradient(180deg, #0f2140 0%, #1d4272 45%, #2f6fa8 82%, #3f86bf 100%) fixed var(--bg);
   min-height: 100vh;
   color: var(--text);
   font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -516,3 +516,101 @@ nav button.active { background: rgba(10, 30, 60, .45); color: #8fcbff !important
   border-top: 1px solid rgba(255, 255, 255, .10); }
 
 nav button svg { width: 24px; height: 24px; }
+
+/* ---------- refined glass: a light edge on top, a soft inner fade, a shadow underneath ---------- */
+.card, .profile-line, .howto-card, .timings, .tile, .preview-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, .05) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, .13) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1px 0 rgba(0, 0, 0, .12), 0 10px 26px rgba(4, 14, 34, .28) !important;
+}
+.timings { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16) !important; }
+.chip, .pill, .btn.secondary, .btn.ghost, .stepper button { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16); }
+.sheet { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 -12px 30px rgba(4, 14, 34, .35); }
+nav { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 10px 30px rgba(4, 14, 34, .4); }
+
+/* ---------- heartbeat timeline ---------- */
+.player { grid-template-columns: 46px 1fr; }
+.tl-track { gap: 0; }
+.tl-seg, .tl-seg.part-opener, .tl-seg.part-skill, .tl-seg.part-finisher, .tl-seg.part-none { background: transparent !important; }
+.tl-seg { border-radius: 10px; border-top: 1px solid rgba(255, 255, 255, .08); justify-content: flex-start;
+  padding: 3px 0 0 3px; font-size: .62rem; color: rgba(226, 236, 250, .45); position: relative; z-index: 2; }
+.tl-seg::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; background: rgba(255, 255, 255, .18); }
+.tl-seg.part-opener::before { background: #5db4ff; }
+.tl-seg.part-skill::before { background: #7fe0c4; }
+.tl-seg.part-finisher::before { background: #ffd166; }
+.tl-seg.current, .tl-seg.current[class] { outline: 0; background: rgba(255, 255, 255, .07) !important; color: #fff; }
+.tl-seg.previewing { outline: 1px dashed rgba(159, 211, 255, .8); }
+.tl-gap { background: transparent !important; outline: 0 !important; }
+.tl-wave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+.tl-wave .wave-area { fill: url(#wave-fill); opacity: .55; }
+.tl-wave .wave-line { fill: none; stroke: rgba(170, 205, 245, .38); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.tl-wave .wave-line.done { stroke: #ffffff; stroke-width: 2.4; filter: drop-shadow(0 0 3px rgba(159, 211, 255, .9)); }
+.tl-marker { right: auto; width: 14px; height: 14px; margin: -7px 0 0 -7px; z-index: 3; transition: top .25s linear, left .25s linear; }
+
+/* the heartbeat spills out of the strip, behind the see-through cards */
+.timeline { z-index: 1; }
+.stage { position: relative; z-index: 2; }
+.tl-wave { right: auto; width: 180px; }
+.tl-wave .wave-line { stroke: rgba(170, 205, 245, .35); stroke-width: 1.6; }
+.tl-wave .wave-line.done { stroke: rgba(255, 255, 255, .85); stroke-width: 1.8; }
+.tl-wave .wave-current { fill: none; stroke: rgba(170, 205, 245, .55); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.tl-wave .wave-current.done { stroke: #ffffff; stroke-width: 3.6; filter: drop-shadow(0 0 6px rgba(159, 211, 255, 1)); }
+.wave-pop .tl-marker { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+
+/* ---------- look: Outdoor (bright sun): white to ice, dark navy text ---------- */
+:root[data-look="outdoor"] {
+  --bg: #eaf3fa; --surface: rgba(255, 255, 255, .62); --surface-2: rgba(255, 255, 255, .85); --solid: #f4f9fd;
+  --text: #0e2742; --muted: rgba(14, 39, 66, .6); --border: rgba(14, 39, 66, .10);
+  --accent: #1f6fd1; --accent-soft: rgba(31, 111, 209, .14); --accent-ink: #1559ad; --accent-text: #ffffff;
+  --good: #0b8f78; --warn: #a86a00; --bad: #d23c3c; --muscle: #e23b3b;
+  color-scheme: light;
+}
+[data-look="outdoor"] body { background: linear-gradient(180deg, #ffffff 0%, #f1f7fc 40%, #d9ebf7 80%, #c6e0f2 100%) fixed var(--bg); color: var(--text); }
+[data-look="outdoor"] h1, [data-look="outdoor"] h2, [data-look="outdoor"] h3 { color: var(--text); }
+[data-look="outdoor"] .card, [data-look="outdoor"] .profile-line, [data-look="outdoor"] .howto-card, [data-look="outdoor"] .timings,
+[data-look="outdoor"] .tile, [data-look="outdoor"] .preview-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .92) 0%, rgba(255, 255, 255, .62) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, .9) !important;
+  box-shadow: inset 0 1px 0 #fff, 0 10px 26px rgba(30, 80, 130, .14), 0 1px 2px rgba(30, 80, 130, .10) !important;
+}
+[data-look="outdoor"] .chip, [data-look="outdoor"] .pill, [data-look="outdoor"] .btn.secondary, [data-look="outdoor"] .btn.ghost,
+[data-look="outdoor"] .stepper button {
+  background: rgba(255, 255, 255, .8) !important; color: var(--text) !important; border: 1px solid rgba(14, 39, 66, .08) !important;
+  box-shadow: 0 1px 2px rgba(30, 80, 130, .10);
+}
+[data-look="outdoor"] .chip.on { background: var(--accent) !important; color: #fff !important; border-color: var(--accent) !important; box-shadow: 0 4px 14px rgba(31, 111, 209, .3); }
+[data-look="outdoor"] .btn.primary { background: var(--accent); color: #fff; }
+[data-look="outdoor"] .btn.text, [data-look="outdoor"] .more { color: var(--accent-ink) !important; }
+[data-look="outdoor"] .btn.text.danger { color: var(--bad) !important; }
+[data-look="outdoor"] .big-clock .clock { color: var(--text); }
+[data-look="outdoor"] .phase-work .phase-label { color: var(--accent); }
+[data-look="outdoor"] .bar { background: rgba(14, 39, 66, .10); }
+[data-look="outdoor"] .bar span { background: linear-gradient(90deg, #1f6fd1, #4ea0ec); }
+[data-look="outdoor"] .tl-seg { color: var(--muted); border-top-color: rgba(14, 39, 66, .08); }
+[data-look="outdoor"] .tl-seg.current, [data-look="outdoor"] .tl-seg.current[class] { background: rgba(255, 255, 255, .7) !important; color: var(--text); }
+[data-look="outdoor"] .tl-wave .wave-line { stroke: rgba(14, 39, 66, .22); }
+[data-look="outdoor"] .tl-wave .wave-line.done { stroke: #0e2742; filter: none; }
+[data-look="outdoor"] .tl-wave .wave-current { stroke: rgba(31, 111, 209, .45); }
+[data-look="outdoor"] .tl-wave .wave-current.done { stroke: #1f6fd1; filter: drop-shadow(0 0 4px rgba(31, 111, 209, .5)); }
+[data-look="outdoor"] .tl-marker { box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(210, 40, 40, .5); }
+[data-look="outdoor"] .fig .body { stroke: #0e2742; }
+[data-look="outdoor"] .fig .head { fill: #0e2742; }
+[data-look="outdoor"] .fig .far { stroke: #5a7896; }
+[data-look="outdoor"] .fig .floor { stroke: rgba(14, 39, 66, .2); }
+[data-look="outdoor"] .fig .prop { stroke: #6f8aa6; }
+[data-look="outdoor"] .fig .prop-thin { stroke: rgba(14, 39, 66, .2); }
+[data-look="outdoor"] .fig .prop-box { fill: rgba(14, 39, 66, .06); stroke: rgba(14, 39, 66, .15); }
+[data-look="outdoor"] .howto-card .fig-box, [data-look="outdoor"] .info-sheet .fig-box { background: #eef5fb !important; }
+[data-look="outdoor"] .sheet { background: var(--solid) !important; color: var(--text); }
+[data-look="outdoor"] #overlay { background: rgba(14, 39, 66, .35); }
+[data-look="outdoor"] nav { background: rgba(255, 255, 255, .82) !important; border: 1px solid #fff !important; box-shadow: 0 10px 30px rgba(30, 80, 130, .18); }
+[data-look="outdoor"] nav button { color: rgba(14, 39, 66, .6) !important; }
+[data-look="outdoor"] nav button.active { background: rgba(31, 111, 209, .12); color: var(--accent) !important; }
+[data-look="outdoor"] .sticky-actions { background: rgba(244, 249, 253, .95) !important; border-top: 1px solid rgba(14, 39, 66, .08); }
+[data-look="outdoor"] .banner { background: var(--accent); color: #fff; }
+[data-look="outdoor"] .name-field input { background: #fff; color: var(--text); border: 1px solid rgba(14, 39, 66, .12); }
+[data-look="outdoor"] .eyebrow { color: var(--muted) !important; }
+
+/* room for the heartbeat to grow without covering the timer */
+.player { grid-template-columns: 66px 1fr; gap: 10px; }
+.tl-wave { width: 66px; }

@@ -676,6 +676,81 @@ export function workoutsSinceBackup(state) {
 // The whole workout as segments (one per block, sized by its length) and how far along the user
 // is, in seconds, for the timeline bar in the player. The current block counts its timer (or its
 // rounds, for circuits); blocks before it count as passed, whether done or skipped.
+// ---------- intensity profile (the "heartbeat" timeline) ----------
+
+// How hard each moment of the workout is, from 0 (resting) to 1 (all out), as runs on the same
+// time axis as workoutTimeline: { start, secs, v }. Rests, get-ready and the recovery between
+// blocks sit at the baseline; work depends on the kind of block (Tabata and AMRAP highest,
+// warm-up and stretching lowest) and on the exercise (advanced moves higher, holds a bit lower).
+export const REST_LEVEL = 0.08;
+
+function blockBase(block) {
+  if (block.module === 'warmup' || block.title === 'Warm-up') return 0.3;
+  if (block.module === 'cooldown' || block.title === 'Cool-down') return 0.18;
+  if (block.kind === 'amrap') return 0.85;
+  if (block.kind === 'emom') return 0.75;
+  if (block.kind === 'circuit') return 0.65;
+  if (block.minutes || block.title === 'Tabata') return 0.9;
+  return 0.7;
+}
+
+export function workLevel(block, item) {
+  const base = blockBase(block);
+  const ex = item && EXERCISES[item.ex];
+  if (!ex || !ex.level || base < 0.4) return base;
+  return clamp(base + (ex.level - 2) * 0.1 - (ex.t === 'hold' ? 0.05 : 0), 0.15, 1);
+}
+
+// The runs of one block, filling `secs` (its length on the timeline).
+function blockRuns(block, secs) {
+  const phases = blockPhases(block);
+  const runs = [];
+  if (!phases) {
+    // Untimed circuit: estimated as ~25s of work and 5s to change per exercise.
+    const turns = block.rounds * block.items.length || 1;
+    const each = secs / turns;
+    for (let r = 0; r < block.rounds; r++) {
+      for (const it of block.items) {
+        runs.push({ secs: each * 0.83, v: workLevel(block, it) }, { secs: each * 0.17, v: REST_LEVEL });
+      }
+    }
+    return runs;
+  }
+  for (const p of phases) {
+    if (p.kind === 'ready') continue;
+    if (p.kind === 'rest') { runs.push({ secs: p.secs, v: REST_LEVEL }); continue; }
+    if (block.kind === 'emom') {
+      // Work the list, rest the remainder of the minute: drawn as ~60% work.
+      runs.push({ secs: p.secs * 0.6, v: workLevel(block) }, { secs: p.secs * 0.4, v: REST_LEVEL });
+    } else runs.push({ secs: p.secs, v: workLevel(block, p.item) });
+  }
+  return runs;
+}
+
+export function intensityProfile(active) {
+  const tl = workoutTimeline(active, 0);
+  const blocks = routineOf(active).blocks;
+  const out = [];
+  for (const seg of tl.segments) {
+    let t = seg.start;
+    const runs = blockRuns(blocks[seg.index], seg.secs);
+    const scale = seg.secs / (runs.reduce((n, r) => n + r.secs, 0) || 1);
+    for (const r of runs) {
+      out.push({ start: t, secs: r.secs * scale, v: r.v });
+      t += r.secs * scale;
+    }
+  }
+  for (const g of tl.gaps) out.push({ start: g.start, secs: g.secs, v: REST_LEVEL });
+  out.sort((a, b) => a.start - b.start);
+  return { runs: out, total: tl.total };
+}
+
+// The intensity at time `t` of a profile, for placing the "now" dot on the line.
+export function intensityAt(profile, t) {
+  const run = profile.runs.find((r) => t >= r.start && t < r.start + r.secs);
+  return run ? run.v : REST_LEVEL;
+}
+
 export function workoutTimeline(active, now = Date.now()) {
   const blocks = routineOf(active).blocks;
   const rest = active.recoverSecs ?? 0;
