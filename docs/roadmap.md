@@ -39,6 +39,13 @@ done or skipped, intensity, overall rating, and the per-muscle-group rating.
   show the numbers?
 - Charts are part of the graphics phase; for now, define **what** to show.
 
+## Next time: less text on screen
+
+Your note: the screens read too wordy. Done: the profile line is now a title ("Level and
+equipment · Intermediate · 5 pieces of equipment"), and the paragraph under the duration is gone.
+To review together: the other explanation lines (Create's notes under Finisher and Focus, the
+descriptions in Settings, the intensity blurbs), keeping only what's needed.
+
 ## Other notes for later
 
 - **Automatic backup (option B):** save the backup to Google Drive or Dropbox by itself after
