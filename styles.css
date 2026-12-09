@@ -567,3 +567,26 @@ nav button svg { width: 24px; height: 24px; }
 .stage-head .look-toggle { margin-right: 6px; }
 .stage-head h1 { font-size: 1.3rem; }
 .stage-head .look-toggle { width: 38px; height: 38px; padding: 0; border-radius: 50%; font-size: 1rem; display: inline-flex; align-items: center; justify-content: center; }
+
+/* ---------- windows that belong to the background, not widgets sitting on it ----------
+   The card is the background itself, a touch lighter: no shadow, a barely-there edge, and the
+   gradient carries on through it. */
+:root {
+  --glass-top: rgba(255, 255, 255, .075); --glass-bottom: rgba(255, 255, 255, .035);
+  --glass-edge: rgba(255, 255, 255, .07); --glass-highlight: rgba(255, 255, 255, .06);
+  --glass-shadow: 0 0 0 transparent;
+  --pill-bg: rgba(255, 255, 255, .07); --pill-edge: rgba(255, 255, 255, .06);
+}
+:root[data-look="light"] {
+  --glass-top: rgba(255, 255, 255, .5); --glass-bottom: rgba(255, 255, 255, .26);
+  --glass-edge: rgba(255, 255, 255, .55); --glass-highlight: rgba(255, 255, 255, .5);
+  --glass-shadow: 0 0 0 transparent;
+  --pill-bg: rgba(255, 255, 255, .5); --pill-edge: rgba(255, 255, 255, .6);
+  --fig-box: rgba(255, 255, 255, .45);
+}
+.card, .profile-line, .howto-card, .timings, .tile, .preview-card { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.chip, .pill, .btn.secondary, .btn.ghost, .stepper button { box-shadow: none; }
+nav { box-shadow: inset 0 1px 0 var(--glass-highlight); }
+:root[data-look="light"] .howto-card .fig-box, :root[data-look="light"] .info-sheet .fig-box { background: var(--fig-box) !important; }
+.tl-seg.current, .tl-seg.current[class] { outline: 0 !important; }
+:root { --glass-top: rgba(140, 190, 245, .10); --glass-bottom: rgba(140, 190, 245, .04); }
