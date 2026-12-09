@@ -11,7 +11,7 @@ import {
   routineOf, blockRounds, timingFields, adjustTiming, applyOverrides,
   INTENSITY_RANGE, intensityOf, applyIntensity, intensify, FEELINGS, feelingOf, intensityAdvice, rateSession,
   trainingHistory, dayKey, effectiveProfile,
-  workoutTimeline, intensityProfile, intensityAt, REST_LEVEL, howToSteps, READY_SECS, isSided, alternatesSides, startRecovery, recoveryLeft, RECOVERY_OPTIONS,
+  workoutTimeline, intensityProfile, REST_LEVEL, howToSteps, READY_SECS, isSided, alternatesSides, startRecovery, recoveryLeft, RECOVERY_OPTIONS,
   INTENSITY, levelFor, GROUP_FEELINGS, trainedGroups, rateGroup, groupAdvice, answerGroupAdvice, BACKUP_EVERY, workoutsSinceBackup,
 } from './logic.js';
 import { figureSvg, animateFigures } from './figures.js';
@@ -24,8 +24,16 @@ let state = load();
 translatable(PARTS, MODULES, FOCUS, LEVELS, EQUIPMENT, INTENSITY, FEELINGS, GROUP_FEELINGS);
 registerData({ EXERCISES, COACHING });
 setLang(state.settings.lang);
-// Indoor (night blue) or outdoor (white to ice, for bright sun).
-document.documentElement.dataset.look = new URLSearchParams(location.search).get('look') ?? 'indoor';
+// Look: light (white to ice, for bright light and outdoors), dark (night blue, indoors) or auto
+// (follows the phone's light / dark setting).
+const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+function applyLook() {
+  const look = state.settings.look === 'auto' ? (darkQuery?.matches ? 'dark' : 'light') : state.settings.look;
+  document.documentElement.dataset.look = look;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'dark' ? '#0f2140' : '#f1f7fc');
+}
+applyLook();
+darkQuery?.addEventListener?.('change', applyLook);
 const ui = {
   tab: 'suggest',
   returnTab: 'suggest', // where to go back to when a workout ends
@@ -617,7 +625,10 @@ function renderRoutine() {
             <p class="eyebrow">${name ? t("Let's go, {name}", { name: esc(name) }) : t('Workout')} · <span data-tick="rt-elapsed">${formatDuration(Date.now() - a.startedAt)}</span></p>
             <h1>${esc(routineTitle(a.name))}</h1>
           </div>
-          <button class="btn ghost" data-action="rt-finish">${t('Finish')}</button>
+          <div class="row">
+            <button class="btn ghost look-toggle" data-action="look-toggle" aria-label="${t('Light or dark')}">${document.documentElement.dataset.look === 'dark' ? '☀︎' : '☾'}</button>
+            <button class="btn ghost" data-action="rt-finish">${t('Finish')}</button>
+          </div>
         </header>
         ${ui.preview != null && ui.preview !== a.block ? renderPreview(a, ui.preview)
           : phases ? renderTimer(a, block, phases) : renderCircuit(a, block)}
@@ -653,14 +664,14 @@ function timelineBar(a) {
   const blocks = routineOf(a).blocks;
   const g = waveGeometry(a, tl);
   return `
-    <aside class="timeline wave-${waveMode()}" aria-label="${t('Workout timeline')}">
+    <aside class="timeline" aria-label="${t('Workout timeline')}">
       <div class="tl-track">
         ${tl.segments.map((seg) => `
           <button class="tl-seg part-${partOf(blocks[seg.index]) ?? 'none'} ${seg.index === a.block ? 'current' : ''} ${seg.index === ui.preview && seg.index !== a.block ? 'previewing' : ''} ${seg.status === 'done' ? 'done' : ''}"
-            style="flex-grow:${g.scale.height(seg.start, seg.secs)}" data-action="rt-goto" data-i="${seg.index}"
+            style="flex-grow:${seg.secs}" data-action="rt-goto" data-i="${seg.index}"
             aria-label="${t('Block {n}', { n: seg.index + 1 })}: ${esc(blockName(blocks[seg.index]))}${seg.status === 'done' ? `, ${t('done')}` : ''}">
             <span>${seg.status === 'done' ? '✓' : seg.index + 1}</span>
-          </button>${gapAfter(tl, seg.index, g.scale)}`).join('')}
+          </button>${gapAfter(tl, seg.index)}`).join('')}
         ${waveSvg(g)}
         <span class="tl-proj" data-tick="tl-proj" style="${g.proj}"></span>
         <span class="tl-marker tl-marker-bar" data-tick="tl-marker-bar" style="${g.bar}"></span>
@@ -669,112 +680,68 @@ function timelineBar(a) {
     </aside>`;
 }
 
-// The "heartbeat" of the workout: a soft line down the timeline that moves right the harder the
-// moment is. It spills out of the strip, behind the (see-through) cards. Done = bright, still to
-// come = dim, a red dot for now.
-//   zoom: the current block takes more of the height
-//   pop:  the timeline stays to scale; only the current block's curve grows and comes forward
-const waveMode = () => new URLSearchParams(location.search).get('wave') ?? 'pop';
-const WAVE_W = 390; // the line may cross the whole screen, over the cards
-
-// Time → y. In zoom mode the current block takes about 40% of the height.
-function timeScale(tl, current, zoom) {
-  const parts = [
-    ...tl.segments.map((x) => ({ start: x.start, secs: x.secs, cur: x.index === current })),
-    ...tl.gaps.map((x) => ({ start: x.start, secs: x.secs, cur: false })),
-  ].sort((p, q) => p.start - q.start);
-  let k = 1;
-  const cur = parts.find((p) => p.cur);
-  if (zoom && cur) k = Math.max(1, (0.4 * (tl.total - cur.secs)) / (0.6 * cur.secs));
-  const pieces = [];
-  let y = 0;
-  for (const p of parts) {
-    const kk = p.cur ? k : 1;
-    pieces.push({ t0: p.start, t1: p.start + p.secs, y0: y, k: kk });
-    y += p.secs * kk;
-  }
-  const at = (tt) => {
-    const p = pieces.find((x) => tt < x.t1) ?? pieces[pieces.length - 1];
-    return p.y0 + (Math.min(tt, p.t1) - p.t0) * p.k;
-  };
-  return { at, total: y, height: (start, secs) => at(start + secs) - at(start) };
-}
+// The workout's wave: one gentle curve per block, further right the harder the block (its average
+// intensity, see intensityProfile), back to the left in the rests between blocks. It crosses the
+// screen, over the cards. What's done is bright and filled; a red dot marks now, mirrored on the
+// blocks' coloured edge and linked to it by a dotted line.
+const WAVE_W = 390;
+const WAVE_AMP = 118; // up to the cards' left edge, clear of the timer digits
+const waveX = (v) => 5 + v * WAVE_AMP;
 
 function waveGeometry(a, tl) {
-  const mode = waveMode();
   const profile = intensityProfile(a);
-  const scale = timeScale(tl, a.block, mode === 'zoom');
-  const cur = tl.segments[a.block];
-  const inCur = (tt) => tt >= cur.start && tt < cur.start + cur.secs;
-  const AMPS = { zoom: [52, 52], pop: [56, 24], thread: [150, 150], sweep: [290, 30], tide: [118, 118] }; // tide: up to the cards' left edge, clear of the timer digits
-  const [ampCur, ampOther] = AMPS[mode] ?? AMPS.pop;
-  const amp = (tt) => (inCur(tt) ? ampCur : ampOther);
-  const x = (v, tt) => 5 + v * amp(tt);
-  let runs = profile.runs;
-  if (mode === 'tide') {
-    // One gentle wave per block: its average intensity, a low point in each rest between blocks.
-    runs = tl.segments.map((seg) => {
-      const inside = profile.runs.filter((r) => r.start >= seg.start && r.start < seg.start + seg.secs);
-      const avg = inside.reduce((n, r) => n + r.v * r.secs, 0) / (inside.reduce((n, r) => n + r.secs, 0) || 1);
-      return { start: seg.start + seg.secs * 0.35, secs: seg.secs * 0.3, v: Math.max(REST_LEVEL, avg * 1.25) };
-    });
+  const pts = [[waveX(REST_LEVEL), 0]];
+  for (const seg of tl.segments) {
+    const inside = profile.runs.filter((r) => r.start >= seg.start && r.start < seg.start + seg.secs);
+    const avg = inside.reduce((n, r) => n + r.v * r.secs, 0) / (inside.reduce((n, r) => n + r.secs, 0) || 1);
+    const x = waveX(Math.min(1, Math.max(REST_LEVEL, avg * 1.25)));
+    pts.push([x, seg.start + seg.secs * 0.5]);
   }
-  const pts = [[x(REST_LEVEL, 0), 0, 0]];
-  for (const r of runs) {
-    const ramp = mode === 'tide' ? r.secs * 0.5 : Math.min(8, r.secs * 0.3); // soft changes of intensity
-    const mid = r.start + r.secs / 2;
-    pts.push([x(r.v, mid), scale.at(r.start + ramp), r.start + ramp], [x(r.v, mid), scale.at(r.start + r.secs - ramp), r.start + r.secs - ramp]);
-  }
-  pts.push([x(REST_LEVEL, profile.total), scale.total, profile.total]);
-  const path = (list) => list.map(([px, py], i) => {
-    if (!i) return `M${px.toFixed(1)} ${py.toFixed(1)}`;
-    const [qx, qy] = list[i - 1];
-    const my = ((qy + py) / 2).toFixed(1);
-    return `C${qx.toFixed(1)} ${my} ${px.toFixed(1)} ${my} ${px.toFixed(1)} ${py.toFixed(1)}`;
+  pts.push([waveX(REST_LEVEL), tl.total]);
+  // S-curves between the points (vertical tangents), so the wave is soft.
+  const line = pts.map(([x, y], i) => {
+    if (!i) return `M${x.toFixed(1)} ${y.toFixed(1)}`;
+    const [px, py] = pts[i - 1];
+    const my = ((py + y) / 2).toFixed(1);
+    return `C${px.toFixed(1)} ${my} ${x.toFixed(1)} ${my} ${x.toFixed(1)} ${y.toFixed(1)}`;
   }).join('');
-  const curPts = pts.filter(([, , tt]) => tt >= cur.start - 1 && tt <= cur.start + cur.secs + 1);
   const pos = tl.position;
+  const top = `${(pos / tl.total) * 100}%`;
+  const x = xOnLine(pts, pos);
   return {
-    scale,
-    total: scale.total,
-    line: path(pts),
-    current: (mode === 'pop' || mode === 'sweep') && curPts.length > 1 ? path(curPts) : '',
-    doneY: scale.at(pos),
-    marker: `top:${(scale.at(pos) / scale.total) * 100}%;left:${xOnLine(pts, pos)}px`,
-    // the same moment on the blocks' coloured edge, straight down, with a dotted link to the curve
-    bar: `top:${(scale.at(pos) / scale.total) * 100}%;left:1.5px`,
-    proj: `top:${(scale.at(pos) / scale.total) * 100}%;left:2px;width:${Math.max(0, xOnLine(pts, pos) - 2)}px`,
+    total: tl.total,
+    line,
+    doneY: pos,
+    marker: `top:${top};left:${x}px`,
+    bar: `top:${top};left:1.5px`,
+    proj: `top:${top};left:2px;width:${Math.max(0, x - 2)}px`,
   };
 }
 
-// Where the line is at time `tt`: between the two nearest points (close enough to the curve).
+// Where the wave is at time `tt`, between its two nearest points (following the S-curve).
 function xOnLine(pts, tt) {
-  const i = pts.findIndex(([, , pt]) => pt >= tt);
+  const i = pts.findIndex(([, y]) => y >= tt);
   if (i <= 0) return pts[Math.max(0, i)][0];
-  const [x0, , t0] = pts[i - 1];
-  const [x1, , t1] = pts[i];
+  const [x0, t0] = pts[i - 1];
+  const [x1, t1] = pts[i];
   const k = t1 > t0 ? (tt - t0) / (t1 - t0) : 0;
-  const ease = k * k * (3 - 2 * k); // follows the S-curves between points
-  return x0 + (x1 - x0) * ease;
+  return x0 + (x1 - x0) * k * k * (3 - 2 * k);
 }
 
 function waveSvg(g) {
   return `
     <svg class="tl-wave" viewBox="0 0 ${WAVE_W} ${g.total}" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <clipPath id="wave-done"><rect data-tick="wave-done" x="0" y="0" width="${WAVE_W}" height="${g.doneY}"/></clipPath></defs>
+      <defs><clipPath id="wave-done"><rect data-tick="wave-done" x="0" y="0" width="${WAVE_W}" height="${g.doneY}"/></clipPath></defs>
       <path class="wave-fill-done" d="${g.line}L2 ${g.total}L2 0Z" clip-path="url(#wave-done)"/>
       <path class="wave-line" d="${g.line}"/>
-      ${g.current ? `<path class="wave-current" d="${g.current}"/>` : ''}
       <path class="wave-line done" d="${g.line}" clip-path="url(#wave-done)"/>
-      ${g.current ? `<path class="wave-current done" d="${g.current}" clip-path="url(#wave-done)"/>` : ''}
     </svg>`;
 }
 
-// The rest between two blocks: an empty stretch of the timeline (the line rests there).
-function gapAfter(tl, i, scale) {
+// The rest between two blocks: an empty stretch of the timeline (the wave comes back left there).
+function gapAfter(tl, i) {
   const gap = tl.gaps.find((x) => x.after === i);
-  return gap ? `<span class="tl-gap" style="flex-grow:${scale.height(gap.start, gap.secs)}" title="${t('Recovery')} ${gap.secs}s"></span>` : '';
+  return gap ? `<span class="tl-gap" style="flex-grow:${gap.secs}" title="${t('Recovery')} ${gap.secs}s"></span>` : '';
 }
 
 // The rest after a block: a big clock (tap to stop / restart), what's next, +30s or start now.
@@ -1159,6 +1126,11 @@ function renderSettings() {
         <span>${t('Vibration')} <span class="muted small">· ${t('not on iPhone')}</span></span>
         <input type="checkbox" data-action="vibrate" ${state.settings.vibrate ? 'checked' : ''}>
       </label>
+    </article>
+    <article class="card">
+      <h3>${t('Look')}</h3>
+      ${chips('set-look', [{ id: 'light', name: t('Light') }, { id: 'dark', name: t('Dark') }, { id: 'auto', name: t('Automatic') }], (id) => id === state.settings.look, 'Look')}
+      <p class="muted small">${t('Light reads best outdoors and in bright light; dark suits indoors. Automatic follows your phone.')}</p>
     </article>
     <article class="card">
       <h3>${t('Rest between blocks')}</h3>
@@ -1680,6 +1652,14 @@ const actions = {
   vibrate: (d, el) => {
     update(() => (state.settings.vibrate = el.checked));
     if (el.checked && navigator.vibrate) navigator.vibrate(150);
+  },
+  'set-look': (d) => { state.settings.look = d.id; applyLook(); save(); render(); },
+  // Quick switch on the workout screen: light ↔ dark, whatever it was set to.
+  'look-toggle': () => {
+    state.settings.look = document.documentElement.dataset.look === 'dark' ? 'light' : 'dark';
+    applyLook();
+    save();
+    render();
   },
   'set-lang': (d) => {
     state.settings.lang = d.id;

@@ -301,3 +301,16 @@ test('settings: rest between blocks, voice and vibration are kept and checked', 
   assert.equal(s.settings.voice, false);
   assert.equal(normalizeState({ settings: { recovery: 77 } }).settings.recovery, 90);
 });
+
+test('intensity profile: covers the whole timeline, rests low, Tabata higher than intervals', async () => {
+  const { intensityProfile, intensityAt, REST_LEVEL, workLevel } = await import('../js/logic.js');
+  const a = startRoutine(routineById.a1, 1000, 0, 'a1', 90);
+  const p = intensityProfile(a);
+  assert.equal(p.total, workoutTimeline(a, 0).total);
+  const covered = p.runs.reduce((n, r) => n + r.secs, 0);
+  assert.ok(Math.abs(covered - p.total) < 1, `${covered} vs ${p.total}`);
+  const tl = workoutTimeline(a, 0);
+  assert.equal(intensityAt(p, tl.gaps[0].start + 10), REST_LEVEL); // recovery between blocks
+  assert.ok(workLevel(routineById.a1.blocks[1], { ex: 'push-up' }) > workLevel(routineById.a1.blocks[0], { ex: 'push-up' }));
+  assert.ok(workLevel({ kind: 'interval', rounds: 3, items: [] }, { ex: 'archer-pull-up' }) > workLevel({ kind: 'interval', rounds: 3, items: [] }, { ex: 'australian' }));
+});
