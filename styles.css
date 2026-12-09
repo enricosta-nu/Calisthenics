@@ -590,3 +590,34 @@ nav { box-shadow: inset 0 1px 0 var(--glass-highlight); }
 :root[data-look="light"] .howto-card .fig-box, :root[data-look="light"] .info-sheet .fig-box { background: var(--fig-box) !important; }
 .tl-seg.current, .tl-seg.current[class] { outline: 0 !important; }
 :root { --glass-top: rgba(140, 190, 245, .10); --glass-bottom: rgba(140, 190, 245, .04); }
+
+/* ---------- glass slabs with thickness: transparent, but light catches the edges ----------
+   Like clear panes laid on a lit screen: a bright edge on top, a softer one at the bottom, sides
+   almost gone, an inner glint under each edge and a faint shadow below. */
+:root {
+  --edge-top: rgba(255, 255, 255, .38); --edge-mid: rgba(255, 255, 255, .05); --edge-bottom: rgba(255, 255, 255, .16);
+  --glint-top: rgba(255, 255, 255, .16); --glint-bottom: rgba(255, 255, 255, .06);
+  --slab-shadow: 0 10px 24px rgba(4, 14, 34, .16);
+}
+:root[data-look="light"] {
+  --edge-top: rgba(255, 255, 255, 1); --edge-mid: rgba(255, 255, 255, .35); --edge-bottom: rgba(150, 190, 225, .55);
+  --glint-top: rgba(255, 255, 255, .9); --glint-bottom: rgba(255, 255, 255, .45);
+  --slab-shadow: 0 10px 24px rgba(40, 95, 150, .10);
+}
+.card, .profile-line, .howto-card, .timings, .tile, .preview-card {
+  position: relative; border: 0 !important;
+  background: linear-gradient(180deg, var(--glass-top) 0%, var(--glass-bottom) 100%) !important;
+  box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bottom), var(--slab-shadow) !important;
+}
+/* the edge: a 1px ring, bright on top, softer at the bottom, almost gone on the sides (masked, so
+   the light stays on the rim and doesn't show through the see-through fill) */
+.card::before, .profile-line::before, .howto-card::before, .timings::before, .tile::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(180deg, var(--edge-top) 0%, var(--edge-mid) 30%, var(--edge-mid) 72%, var(--edge-bottom) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.timings { box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bottom) !important; }
+.preview-card { border: 1px dashed var(--accent) !important; }
+.chip, .pill, .btn.secondary, .btn.ghost, .stepper button { box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bottom); }
+nav { box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bottom), var(--slab-shadow); }
