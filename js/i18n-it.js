@@ -264,6 +264,8 @@ export const IT = {
   'alternate sides': 'alterna i lati',
   preview: 'anteprima',
   'Show exercises': 'Mostra esercizi',
+  'Exercises in this block': 'Esercizi del blocco',
+  'Block {n} keeps going: you will hear the cues, and the timer comes back when the next exercise starts.': 'Il blocco {n} continua: senti gli avvisi, e il timer torna quando riparte l\'esercizio.',
   Look: 'Aspetto',
   Light: 'Chiaro',
   Dark: 'Scuro',

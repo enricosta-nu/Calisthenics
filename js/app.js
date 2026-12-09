@@ -640,6 +640,26 @@ function renderRoutine() {
     </div>`;
 }
 
+// The whole block while it runs, folded under the timer: what's in it, the exercise now (or next,
+// during a rest) highlighted. Opening it changes nothing in the workout.
+function blockListFolded(block, current) {
+  return `
+    <details class="block-list" ${ui.blockListOpen ? 'open' : ''}>
+      <summary data-action="block-list-toggle">${t('Exercises in this block')}</summary>
+      ${itemList(block, current)}
+    </details>`;
+}
+
+// Whether the current block is in the middle of work: then looking elsewhere pauses it. In rests,
+// get-ready and the recovery between blocks, the clock keeps running.
+function working(a) {
+  if (recoveryLeft(a) != null || a.pausedAt != null) return false;
+  const phases = blockPhases(routineOf(a).blocks[a.block]);
+  const elapsed = routineElapsed(a);
+  if (!phases || elapsed == null) return false;
+  return phaseAt(phases, elapsed).phase?.kind === 'work';
+}
+
 // A look at another block while the current one waits, paused.
 function renderPreview(a, i) {
   const rt = routineOf(a);
@@ -650,7 +670,9 @@ function renderPreview(a, i) {
       <h2>${esc(blockName(block))} <span class="muted small">${esc(blockTitle(block))}</span></h2>
       ${block.note ? `<p class="muted">${esc(t(block.note))}</p>` : ''}
       ${itemList(block)}
-      <p class="muted small">${t('Block {n} is paused and waits for you.', { n: a.block + 1 })}</p>
+      <p class="muted small">${a.pausedAt != null || a.recovery?.pausedAt != null || !a.blockStartedAt && !a.recovery
+        ? t('Block {n} is paused and waits for you.', { n: a.block + 1 })
+        : t('Block {n} keeps going: you will hear the cues, and the timer comes back when the next exercise starts.', { n: a.block + 1 })}</p>
       <button class="btn primary full" data-action="rt-preview-close">← ${t('Back to block {n}', { n: a.block + 1 })}</button>
       <button class="btn text full" data-action="rt-jump" data-i="${i}">${t('Start this block')}</button>
     </article>
@@ -943,7 +965,7 @@ function renderTimer(a, block, phases) {
         <button class="btn secondary" data-action="rt-skip" aria-label="${t('Skip this phase')}">${t('Skip ›')}</button>
       </div>
       ${block.kind === 'amrap' ? roundsCounter(a) : ''}
-      ${whole ? itemList(block) : ''}
+      ${whole ? itemList(block) : blockListFolded(block, focus)}
     </article>
     ${whole ? '' : howToCard(focus, p.kind === 'work' ? t('Now') : t('Next'))}`;
 }
@@ -1304,6 +1326,7 @@ function tickRoutine(now) {
       if (!silent) startRecovery(a, now);
       save();
     }
+    if (pos.phase?.kind === 'work' && ui.preview != null) ui.preview = null; // work starts: back to the timer
     if (!silent) {
       if (!pos.phase) play('done');
       else if (pos.phase.kind !== 'ready') play(pos.phase.kind);
@@ -1368,6 +1391,7 @@ function beginRoutine(base, step = 0, key = base.id) {
 // "Start now" keeps the 10-second get-ready to get into position.
 function endRecovery(auto = false) {
   const a = state.activeRoutine;
+  ui.preview = null;
   a.recovery = null;
   a.block = Math.min(a.block + 1, a.results.length - 1);
   resetBlockTimer(a);
@@ -1562,12 +1586,13 @@ const actions = {
     const a = state.activeRoutine;
     const i = Number(d.i);
     if (i === a.block) { ui.preview = null; render(); return; }
-    pauseActive(a);
+    if (working(a)) pauseActive(a); // in a rest the clock keeps running
     ui.preview = i;
     save();
     render();
     window.scrollTo(0, 0);
   },
+  'block-list-toggle': (d, el) => { ui.blockListOpen = !el.closest('details').open; },
   'rt-preview-close': () => { ui.preview = null; render(); window.scrollTo(0, 0); },
   // Really move to another block (from its preview, or "Skip to next block").
   'rt-jump': (d) => {

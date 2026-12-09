@@ -621,3 +621,11 @@ nav { box-shadow: inset 0 1px 0 var(--glass-highlight); }
 .preview-card { border: 1px dashed var(--accent) !important; }
 .chip, .pill, .btn.secondary, .btn.ghost, .stepper button { box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bottom); }
 nav { box-shadow: inset 0 1px 0 var(--glint-top), inset 0 -1px 0 var(--glint-bottom), var(--slab-shadow); }
+
+/* the running block's full list, folded under the timer */
+.block-list { margin: 12px 0 0; border-top: 1px solid var(--border); padding-top: 8px; }
+.block-list > summary { cursor: pointer; font-weight: 700; color: var(--link); font-size: .9rem; list-style: none; }
+.block-list > summary::-webkit-details-marker { display: none; }
+.block-list > summary::after { content: " ▾"; }
+.block-list[open] > summary::after { content: " ▴"; }
+.items li.current { background: var(--accent-soft); }
